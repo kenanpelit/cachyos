@@ -70,10 +70,6 @@ theme:
       frame_color: '#1f1f2eff'
       frame_border_color: '#303345ff'
 bars:
-  # Islands: a transparent bar where every pill floats as its own rounded
-  # surface, so no separators are needed.
-  islands: true
-  slide_duration_ms: 500
   widgets:
     system_update:
       check_interval_minutes: 720
@@ -83,30 +79,15 @@ bars:
       show_ram: true
     agents:
       ask_model: ''
-    margo_tags:
-      # Occupied tags + the next empty one (a pill to open a new tag on).
-      display: OccupiedPlusNext
-      window_icons: false
-      accent_focused: Primary
-      accent_occupied: Secondary
     hidden_bars:
-    # Status drawer: opens on hover, folds back a second after leaving.
-    - name: system
+    - name: right
       widgets:
       - Network
+      - Separator
       - CpuDashboard
-      - Storage
-      - Ufw
-      - Valent
       start_expanded: false
       auto_expand: true
-      hover_delay_ms: 150
-      auto_collapse: true
-      collapse_delay_ms: 1000
-    hidden_bar:
-      start_expanded: false
-      auto_expand: true
-      hover_delay_ms: 150
+      hover_delay_ms: 0
       auto_collapse: true
       collapse_delay_ms: 1000
     catwalk:
@@ -116,66 +97,87 @@ bars:
       hide_inactive: true
   top_bar:
     minimum_height: 36
-    # Where am I: layout, tags (+ their apps), keymode / scroller strip
-    # (both hidden when not in use), the focused window.
     left_widgets:
     - MargoLayoutSwitcher
+    - Separator
     - MargoTags
-    - Keymode
-    - ScrollerRibbon
+    - Separator
     - ActiveWindow
-    # What time / what's new: weather, clock hub, notifications, agents.
     center_widgets:
     - Catwalk
+    - Separator
     - Weather
+    - Separator
     - Mdash
+    - Separator
     - Notifications
+    - Separator
     - Agents
-    # Alerts first (each hidden while idle), then the system drawer,
-    # everyday controls, the tools drawer, tray and Control Center.
-    right_widgets:
-    - RecordingIndicator
-    - Privacy
-    - SleepTimer
-    - Countdown
-    - Usb
-    - !HiddenBarNamed system
-    - AudioDashboard
-    - Bluetooth
-    - Vpn
-    - Clipboard
-    - Power
+    - Separator
     - HiddenBar
-    - Tray
+    - VpnIndicator
+    right_widgets:
+    - !HiddenBarNamed right
+    - Separator
+    - AudioDashboard
+    - Separator
+    - Bluetooth
+    - Separator
+    - Valent
+    - Separator
+    - Clipboard
+    - Separator
+    - Vpn
+    - Separator
+    - Ufw
+    - Separator
+    - Power
+    - Separator
     - ControlCenter
-    # Tools drawer (the HiddenBar pill above).
+    - Privacy
+    - Separator
+    - Tray
     hidden_widgets:
     - Twilight
-    - KeepAwake
     - Screenshot
-    - ColorPicker
-    - Notes
     - AlarmClock
-    - Pomodoro
-    - Translate
-    - Ai
+    - KeepAwake
+    - Notes
     - Github
     - Podman
     - SystemUpdate
-    - Scratchpads
+    - Ai
+    - Translate
+    - Usb
+    - Lyrics
     - !Custom plugin:ambient-sound:ambient
     - !Custom plugin:breathing:breathing
     - !Custom plugin:qr-generator:qr
+    - Countdown
     - Lock
+    - RecordingIndicator
+    - Scratchpads
+    - Agents
   bottom_bar:
     minimum_height: 28
     left_widgets:
+    - !Spacer 8
+    - Separator
+    - !Spacer 8
     - MediaPlayer
-    - AudioVisualizer
+    - !Spacer 8
+    - Separator
     center_widgets:
+    - Separator
     - Lyrics
+    - Separator
     right_widgets:
+    - Separator
+    - !Spacer 8
     - Mtune
+    - !Spacer 8
+    - Separator
+    - !Spacer 8
 menus:
   clipboard_menu:
     minimum_width: 720
