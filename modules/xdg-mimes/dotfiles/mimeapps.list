@@ -57,6 +57,7 @@ application/x-extension-html=zen.desktop;
 application/x-extension-shtml=zen.desktop;
 application/x-extension-xhtml=zen.desktop;
 application/x-extension-xht=zen.desktop;
+x-scheme-handler/antigravity=antigravity.desktop;
 
 [Default Applications]
 application/*tar=nemo.desktop
@@ -129,5 +130,6 @@ x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 x-scheme-handler/chrome=zen.desktop
 x-scheme-handler/codex=chatgpt.desktop
 x-scheme-handler/ccswitch=cc-switch-handler.desktop
+x-scheme-handler/antigravity=antigravity.desktop
 
 [Removed Associations]
