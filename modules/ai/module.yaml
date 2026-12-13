@@ -12,6 +12,8 @@ dotfiles:
   target: ~/.local/bin/ai-claude
 - source: scripts/bin/ai-agy
   target: ~/.local/bin/ai-agy
+- source: scripts/bin/agy-tg-bridge
+  target: ~/.local/bin/agy-tg-bridge
 - source: dotfiles/applications/codex-cli.desktop
   target: ~/.local/share/applications/codex-cli.desktop
 - source: dotfiles/applications/claude-cli.desktop
@@ -20,6 +22,8 @@ dotfiles:
   target: ~/.local/share/applications/agy-cli.desktop
 - source: dotfiles/systemd/user/ollama.service
   target: ~/.config/systemd/user/ollama.service
+- source: dotfiles/systemd/user/agy-tg-bridge.service
+  target: ~/.config/systemd/user/agy-tg-bridge.service
 - source: dotfiles/environment.d/30-ollama.conf
   target: ~/.config/environment.d/30-ollama.conf
 # Hermes Agent: hermes-dots copies its config between the repo and ~/.hermes (encrypted ones through sops, as subliminal does).

@@ -15,5 +15,9 @@ if [[ -x "$AGY_BIN" ]] && command -v systemctl >/dev/null 2>&1; then
     if ! systemctl --user is-enabled antigravity-cli-daemon.service >/dev/null 2>&1; then
       "$AGY_BIN" remote-control start --name "$(hostname -s)"
     fi
+    if [[ -f "${HOME}/.config/agy-tg/token" ]] && ! systemctl --user is-enabled agy-tg-bridge.service >/dev/null 2>&1; then
+      systemctl --user daemon-reload
+      systemctl --user enable --now agy-tg-bridge.service
+    fi
   fi
 fi

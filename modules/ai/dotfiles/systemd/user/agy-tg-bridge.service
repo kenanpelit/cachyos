@@ -1,0 +1,14 @@
+[Unit]
+Description=Antigravity CLI Telegram Bridge (hay_agy_bot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/usr/bin/python3 %h/.local/bin/agy-tg-bridge
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=default.target
