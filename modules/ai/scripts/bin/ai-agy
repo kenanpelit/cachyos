@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# HOME bazı izole ortamlarda boş olabilir
+if [ -z "${HOME:-}" ]; then
+  export HOME=/tmp
+fi
+
+export PATH="$HOME/.local/bin:$PATH"
+
+AGY_BIN="$HOME/.local/bin/agy"
+
+if [ ! -x "$AGY_BIN" ]; then
+  echo "Hata: Antigravity CLI (agy) native binary bulunamadı."
+  echo "Beklenen konum: $AGY_BIN"
+  exit 1
+fi
+
+# Argümansız çağrıda her zamanki başlatma: son konuşmaya devam, düzenlemeleri ve izinleri sormadan kabul et.
+# Argüman verilirse olduğu gibi agy'ye geçer (ör. `ai-agy -p "..."`).
+if [ "$#" -eq 0 ]; then
+  set -- -c --mode accept-edits --dangerously-skip-permissions
+fi
+
+exec "$AGY_BIN" "$@"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Antigravity CLI
+Comment=Google's AI coding agent
+Exec=ai-agy
+Icon=terminal
+Terminal=true
+Type=Application
+Categories=Development;ConsoleOnly;

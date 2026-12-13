@@ -1,6 +1,6 @@
 tags:
 - tool
-description: AI tooling (Codex, Claude, Ollama, Hermes Agent) portable config; Hermes' important config sops-encrypted
+description: AI tooling (Codex, Claude, Antigravity, Ollama, Hermes Agent) portable config; Hermes' important config sops-encrypted
 depends_on:
 - base
 - scripts
@@ -10,10 +10,14 @@ dotfiles:
   target: ~/.local/bin/ai-codex
 - source: scripts/bin/ai-claude
   target: ~/.local/bin/ai-claude
+- source: scripts/bin/ai-agy
+  target: ~/.local/bin/ai-agy
 - source: dotfiles/applications/codex-cli.desktop
   target: ~/.local/share/applications/codex-cli.desktop
 - source: dotfiles/applications/claude-cli.desktop
   target: ~/.local/share/applications/claude-cli.desktop
+- source: dotfiles/applications/agy-cli.desktop
+  target: ~/.local/share/applications/agy-cli.desktop
 - source: dotfiles/systemd/user/ollama.service
   target: ~/.config/systemd/user/ollama.service
 - source: dotfiles/environment.d/30-ollama.conf
