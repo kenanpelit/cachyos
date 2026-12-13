@@ -25,6 +25,8 @@ modules/copyq/dotfiles/copyq/copyq-monitor.ini
 modules/copyq/dotfiles/copyq/copyq_geometry.ini
 modules/copyq/dotfiles/copyq/copyq_tabs.ini
 modules/copyq/dotfiles/copyq/copyq_geometry.ini.*
+modules/gtk/dotfiles/gtk-3.0/bookmarks
+modules/xdg-mimes/dotfiles/applications/intent.cache
 modules/paru/dotfiles/paru/paru.conf
 modules/dms/dotfiles/DankMaterialShell/plugins/.repos/
 modules/dms/dotfiles/DankMaterialShell/plugins/dankGifSearch
