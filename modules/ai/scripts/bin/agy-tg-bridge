@@ -3,8 +3,8 @@
 
 Security:
 - Strictly locked to ALLOWED_USER_ID (all other senders/chats are silently ignored).
-- Token is read from ~/.config/agy-tg/token (mode 0600) or `pass show hay_agy_bot`
-  and is NEVER printed or logged.
+- Token is read at runtime from `pass show hay_agy_bot` (or `AGY_TG_TOKEN` env)
+  and is NEVER written to disk or logged.
 - Pure Python stdlib (no external venv/packages to break).
 - Sequential single-job queue (never fans out parallel agy runs).
 """
@@ -24,7 +24,6 @@ ALLOWED_USER_ID = int(os.environ.get("AGY_TG_USER_ID", "804063249"))
 AGY_BIN = os.environ.get("AGY_BIN", os.path.expanduser("~/.local/bin/agy"))
 QUOTA_SCRIPT = os.path.expanduser("~/.gemini/config/scripts/ai-quota.py")
 CFG_DIR = os.path.expanduser("~/.config/agy-tg")
-TOKEN_FILE = os.path.join(CFG_DIR, "token")
 STATE_FILE = os.path.join(CFG_DIR, "state.json")
 MAX_MSG_LEN = 3900
 
@@ -33,19 +32,19 @@ def load_token() -> str:
     env_tok = os.environ.get("AGY_TG_TOKEN", "").strip()
     if env_tok:
         return env_tok
-    if os.path.isfile(TOKEN_FILE):
-        tok = open(TOKEN_FILE, encoding="utf-8").read().splitlines()[0].strip()
-        if tok:
-            return tok
+    env = os.environ.copy()
+    if "PASSWORD_STORE_DIR" not in env and os.path.isdir(os.path.expanduser("~/.pass")):
+        env["PASSWORD_STORE_DIR"] = os.path.expanduser("~/.pass")
     res = subprocess.run(
         ["pass", "show", "hay_agy_bot"],
         capture_output=True,
         text=True,
+        env=env,
         timeout=15,
     )
     if res.returncode == 0 and res.stdout.strip():
         return res.stdout.splitlines()[0].strip()
-    raise RuntimeError("Telegram bot token not found in ~/.config/agy-tg/token or pass hay_agy_bot")
+    raise RuntimeError("Telegram bot token not found via `pass show hay_agy_bot`")
 
 
 def load_state() -> dict:

@@ -6,6 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PASSWORD_STORE_DIR=%h/.pass"
 ExecStart=/usr/bin/python3 %h/.local/bin/agy-tg-bridge
 Restart=on-failure
 RestartSec=10s
