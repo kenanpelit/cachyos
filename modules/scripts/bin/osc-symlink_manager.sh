@@ -80,6 +80,7 @@ EXTRA_LINKS=(
   "/repo/archive/.vpn|$HOME/.vpn"
   "/repo/archive/.x2go|$HOME/.x2go"
   "/repo/archive/.x2goclient|$HOME/.x2goclient"
+  "/repo/archive/.mshell|$HOME/.local/share/mshell"
 )
 
 # Sources that `copy` made as mirrors of their home directory: only these may
