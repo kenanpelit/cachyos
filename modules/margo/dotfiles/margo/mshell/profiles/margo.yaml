@@ -209,7 +209,7 @@ menus:
     maximum_height: 1920
   notes_menu:
     position: Top
-    minimum_width: 540
+    minimum_width: 720
   bluetooth_menu:
     position: TopRight
   cpu_dashboard_menu:
