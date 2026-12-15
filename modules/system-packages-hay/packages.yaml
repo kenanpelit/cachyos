@@ -85,6 +85,7 @@ packages:
   - haveged
   - hdparm
   - hwdetect
+  - incus
   - inetutils
   - intel-media-driver
   - inter-font
@@ -187,6 +188,7 @@ packages:
   - statis
   - swaylock-effects-git
   - swaylock-fancy-git
+  - swtpm
   - sysfsutils
   - texinfo
   - tokei
