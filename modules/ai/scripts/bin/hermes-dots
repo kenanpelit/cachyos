@@ -6,7 +6,7 @@
 #   hermes-dots status           which files differ between the repo and the live install
 #
 # Encrypted (modules/ai/secrets/hermes/*.sops): config.yaml, .env (API keys), auth.json (OAuth tokens), memories/MEMORY.md,
-# memories/USER.md. Plain (modules/ai/dotfiles/hermes/): SOUL.md, skins/*.yaml.
+# memories/USER.md, SOUL.md (personal rules; this repo is public). Plain (modules/ai/dotfiles/hermes/): skins/*.yaml.
 #
 # Files are copied, never symlinked: Hermes rewrites config.yaml, auth.json (token refresh) and the active skin in place, and a
 # rewrite would silently replace a symlink. That is also why restore does not overwrite by default: a live auth.json is newer
@@ -39,8 +39,9 @@ SECRET_FILES=(
   "auth.json:auth.json.sops"
   "memories/MEMORY.md:MEMORY.md.sops"
   "memories/USER.md:USER.md.sops"
+  "SOUL.md:SOUL.md.sops"
 )
-PLAIN_FILES=("SOUL.md")
+PLAIN_FILES=()
 
 die() { echo "hermes-dots: $*" >&2; exit 1; }
 log() { echo "hermes-dots: $*"; }
