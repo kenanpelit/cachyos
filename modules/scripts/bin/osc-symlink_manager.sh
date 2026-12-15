@@ -81,6 +81,7 @@ EXTRA_LINKS=(
   "/repo/archive/.x2go|$HOME/.x2go"
   "/repo/archive/.x2goclient|$HOME/.x2goclient"
   "/repo/archive/.mshell|$HOME/.local/share/mshell"
+  "/repo/archive/.zeroclaw|$HOME/.zeroclaw"
 )
 
 # Sources that `copy` made as mirrors of their home directory: only these may
