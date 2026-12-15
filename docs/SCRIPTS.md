@@ -591,3 +591,10 @@ These scripts are located in `modules/scripts/bin` and are symlinked to `~/.loca
 
 ---
 
+### 📂 `ytp-sync`
+**Description:** ytp-sync - mirror a YouTube playlist into a folder, numbered oldest first.
+
+**Usage:** `ytp-sync`
+
+---
+
