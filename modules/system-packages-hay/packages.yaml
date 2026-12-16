@@ -49,7 +49,6 @@ packages:
   - distro-grub-themes-arch
   - dmraid
   - dnsmasq
-  - dolphin
   - dosfstools
   - e2fsprogs
   - efitools
