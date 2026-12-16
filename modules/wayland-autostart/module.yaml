@@ -15,3 +15,5 @@ dotfiles:
   target: ~/.config/autostart/gnome-keyring-secrets.desktop
 - source: dotfiles/autostart/xapp-sn-watcher.desktop
   target: ~/.config/autostart/xapp-sn-watcher.desktop
+- source: dotfiles/autostart/snapper-tools-check.desktop
+  target: ~/.config/autostart/snapper-tools-check.desktop

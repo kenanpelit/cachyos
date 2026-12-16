@@ -1,0 +1,11 @@
+[Desktop Entry]
+# Overrides /etc/xdg/autostart/snapper-tools-check.desktop (snapper-tools).
+# The packaged entry exits 1 on every normal boot (its grep for .snapshots in
+# the kernel command line fails), which systemd's autostart unit reports as a
+# failed service. Same check, but a normal boot exits 0.
+Exec=sh -c "grep -q .snapshots /proc/cmdline || exit 0; sleep 3; exec snapper-tools --autostart"
+Icon=timeshift
+Name=BTRFS Assistant Snapper check
+Type=Application
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel
