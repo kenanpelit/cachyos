@@ -269,7 +269,7 @@ preview_command = "lsd -la --group-dirs=first ~/Downloads"
 [[session]]
 name            = "Internet TV 󰠰 "
 path            = "~/.config/ipwebtv"
-startup_command = "$HOME/.config/tmux/fzf/_ipwebtv,--.watch.internet.tv.channels"
+startup_command = "ipwebtv"
 preview_command = "lsd -la --group-dirs=first ~/.config/ipwebtv"
 
 # ----- 4.8 Productivity & Notes ----------------------------------------------
