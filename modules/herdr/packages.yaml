@@ -1,0 +1,4 @@
+description: herdr packages
+
+packages:
+  - herdr-bin

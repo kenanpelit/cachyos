@@ -13,7 +13,6 @@ packages:
 - foot
 - gr-lora_sdr-git
 - graphify
-- herdr-bin
 - intel-compute-runtime
 - jdk21-openjdk
 - just

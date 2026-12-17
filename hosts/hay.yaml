@@ -40,6 +40,7 @@ enabled_modules:
 - yazi
 - nvim
 - tmux
+- herdr
 - sesh
 - clipse
 - cliphist

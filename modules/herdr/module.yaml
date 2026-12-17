@@ -1,0 +1,9 @@
+tags:
+- tool
+- ai
+description: herdr (terminal workspace manager for AI coding agents) config
+depends_on:
+- base
+dotfiles:
+- source: dotfiles/herdr/config.toml
+  target: ~/.config/herdr/config.toml

@@ -1,0 +1,71 @@
+# herdr (TUI) configuration - managed by mdots (modules/herdr).
+# Only the settings that differ from `herdr --default-config` are here.
+# Reload a running server after editing: `herdr server reload-config` (or prefix+shift+r).
+
+onboarding = false
+
+[theme]
+# Catppuccin Mocha, like kitty.
+name = "catppuccin"
+
+[theme.custom]
+# Mocha mauve for highlights, matching the kitty/Hermes accents.
+accent = "#cba6f7"
+
+[terminal]
+# New panes, tabs and workspaces start where the source pane is.
+new_cwd = "follow"
+
+[keys]
+# tmux keeps C-a; herdr takes C-Space so the two never fight when one runs inside the other.
+prefix = "ctrl+space"
+reload_config = "prefix+shift+r"
+
+# Splits as in tmux.conf: "_" side by side, "-" one above the other (v kept as herdr's own key).
+split_vertical = ["prefix+v", "prefix+shift+minus"]
+split_horizontal = "prefix+minus"
+
+# h/j/k/l focus (herdr's defaults, as in tmux) and H/J/K/L resize like tmux's `bind -r H resize-pane`.
+resize_pane_left = "prefix+shift+h"
+resize_pane_down = "prefix+shift+j"
+resize_pane_up = "prefix+shift+k"
+resize_pane_right = "prefix+shift+l"
+
+# Jump straight to a workspace or to the agent that needs you.
+switch_workspace = "prefix+shift+1..9"
+focus_agent = "prefix+alt+1..9"
+next_agent = "prefix+a"
+previous_agent = "prefix+shift+a"
+last_pane = "prefix+semicolon"
+
+[[keys.command]]
+key = "prefix+alt+g"
+type = "popup"
+command = "lazygit"
+description = "lazygit"
+width = "90%"
+height = "90%"
+
+[ui]
+agent_panel_sort = "spaces"
+show_agent_labels_on_pane_borders = true
+# Blocked / working / done as distinct symbols, not only coloured dots.
+status_indicators = "symbols"
+window_title = "herdr: {workspace}"
+
+# A background agent that finishes or needs an answer raises a desktop notification
+# (margo/mshell) after one second, and plays herdr's sound.
+[ui.toast]
+delivery = "system"
+delay_seconds = 1
+
+[ui.sound]
+enabled = true
+
+[session]
+# Resume Claude, Codex, Hermes, Kimi and agy conversations after a herdr server restart.
+resume_agents_on_restore = true
+
+[experimental]
+# Keep recent pane screens across full server restarts.
+pane_history = true
