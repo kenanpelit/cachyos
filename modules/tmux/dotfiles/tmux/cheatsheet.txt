@@ -34,6 +34,7 @@
                      passes through to the app in a single or zoomed pane
    prefix + h/j/k/l  Move to left/down/up/right pane
    prefix + ü        Show pane numbers (until a key is pressed)
+   prefix + ö        Next window with a bell/activity (⚠: an agent waits for you)
 
  PANE RESIZE & SWAP
    prefix + H/J/K/L  Resize pane (repeatable)
