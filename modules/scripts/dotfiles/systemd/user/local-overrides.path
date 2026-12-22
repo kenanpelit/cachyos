@@ -1,0 +1,10 @@
+[Unit]
+Description=Retire local stopgap binaries after pacman transactions
+
+[Path]
+# pacman adds/removes one directory per package here on every install, upgrade or removal.
+PathChanged=/var/lib/pacman/local
+Unit=local-overrides.service
+
+[Install]
+WantedBy=default.target

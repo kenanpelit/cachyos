@@ -1,0 +1,4 @@
+# Stopgap binaries placed in front of a packaged one; `local-overrides` retires each when its
+# package reaches min-version (checked after every pacman transaction by local-overrides.path).
+# path|package|min-version|why
+~/.local/bin/satty|satty|0.23.1|built from upstream v0.23.1: 0.23.0 aborts on small region shots (>5x zoom panic, Satty #849)

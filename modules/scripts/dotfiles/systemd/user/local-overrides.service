@@ -1,0 +1,6 @@
+[Unit]
+Description=Retire local stopgap binaries whose package caught up (local-overrides check)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/local-overrides check --quiet

@@ -6,3 +6,8 @@ depends_on:
 - base
 post_install_hook: scripts/install.sh
 post_hook_behavior: always
+dotfiles:
+- source: dotfiles/systemd/user/local-overrides.path
+  target: ~/.config/systemd/user/local-overrides.path
+- source: dotfiles/systemd/user/local-overrides.service
+  target: ~/.config/systemd/user/local-overrides.service
