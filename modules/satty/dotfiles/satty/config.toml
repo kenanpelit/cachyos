@@ -7,8 +7,6 @@
 fullscreen = true
 # Close as soon as you copy or save — snappy screenshot flow.
 early-exit = true
-# Rounded rectangle/blur corners — matches margo's rounded UI.
-corner-roundness = 12
 # Tool selected on open. [pointer, crop, line, arrow, rectangle, text, marker, blur, brush]
 initial-tool = "arrow"
 # Wayland clipboard.
@@ -22,8 +20,6 @@ save-after-copy = false
 # Keep the toolbars visible.
 default-hide-toolbars = false
 focus-toggles-toolbars = false
-# Outline shapes by default (hold to fill, or pick fill in the toolbar).
-default-fill-shapes = false
 # Highlighter mode; hold Ctrl at stroke start for the freehand one.
 primary-highlighter = "block"
 # Let margo/mshell own notifications.
@@ -38,19 +34,27 @@ actions-on-enter = ["save-to-clipboard"]
 actions-on-escape = ["exit"]
 actions-on-right-click = []
 
-# Tool keyboard shortcuts (single-key, no modifier).
+# Tool keyboard shortcuts (single-key, no modifier). satty 0.23 syntax: "key" = "tool".
 [keybinds]
-pointer = "p"
-crop = "c"
-brush = "b"
-line = "i"
-arrow = "z"
-rectangle = "r"
-ellipse = "e"
-text = "t"
-marker = "m"
-blur = "u"
-highlight = "g"
+"p" = "pointer"
+"c" = "crop"
+"b" = "brush"
+"i" = "line"
+"z" = "arrow"
+"r" = "rectangle"
+"e" = "ellipse"
+"t" = "text"
+"m" = "marker"
+"u" = "blur"
+"g" = "highlight"
+
+# Shared style for every tool (satty 0.23 moved these out of [general]).
+[style]
+# Outline shapes by default (hold to fill, or pick fill in the toolbar).
+fill = false
+# Round caps/corners — matches margo's rounded UI.
+round-caps = true
+corner-radius = 12
 
 # Text-annotation font — matches the GTK/Adwaita UI font.
 [font]
