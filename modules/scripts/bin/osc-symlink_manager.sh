@@ -63,6 +63,7 @@ EXTRA_LINKS=(
   "/repo/archive/.kod|$HOME/.kod"
   "/repo/archive/.mozilla|$HOME/.mozilla"
   "/repo/archive/.mullvad|$HOME/.mullvad"
+  "/repo/archive/Work/nil|$HOME/.nil"
   "/repo/archive/.pass|$HOME/.pass"
   "/repo/archive/.passh|$HOME/.passh"
   "/others/tor|$HOME/.tor"
@@ -81,7 +82,6 @@ EXTRA_LINKS=(
   "/repo/archive/.x2go|$HOME/.x2go"
   "/repo/archive/.x2goclient|$HOME/.x2goclient"
   "/repo/archive/.mshell|$HOME/.local/share/mshell"
-  "/repo/archive/.zeroclaw|$HOME/.zeroclaw"
 )
 
 # Sources that `copy` made as mirrors of their home directory: only these may
