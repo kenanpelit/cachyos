@@ -49,16 +49,32 @@ die() { fail "$*"; exit 1; }
 need() { command -v "$1" >/dev/null || die "$1 kurulu değil"; }
 
 # ── Where we are ─────────────────────────────────────────────────────────────
-in_tmux() { [[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]]; }
-in_popup() { # a popup has the pane below it in TMUX_PANE, but a terminal of its own
-	in_tmux && [[ /dev/$(ps -o tty= -p $$ | tr -d ' ') != "$(tmux display-message -p -t "$TMUX_PANE" '#{pane_tty}' 2>/dev/null)" ]]
+PANE='' POPUP='' # the tmux pane that Ctrl-O types into; whether we are a popup above it
+locate() {
+	local mine session
+	command -v tmux >/dev/null || return 0
+	if [[ -n ${TMUX:-} ]]; then
+		# A popup gets no TMUX_PANE of its own (at best somebody else's), only the session's number at the end of TMUX.
+		mine=/dev/$(ps -o tty= -p $$ | tr -d ' ')
+		PANE=$(tmux list-panes -a -F '#{pane_tty} #{pane_id}' 2>/dev/null | awk -v t="$mine" '$1 == t { print $2; exit }')
+		[[ -z $PANE ]] || return 0
+		POPUP=1 session=\$${TMUX##*,}
+	else # a window of our own: the tmux that was used last
+		session=$(tmux list-clients -F '#{client_activity} #{session_id}' 2>/dev/null | sort -rn | awk 'NR == 1 { print $2 }')
+	fi
+	[[ -z $session ]] || PANE=$(tmux display-message -p -t "$session:" '#{pane_id}' 2>/dev/null)
+}
+flash() { # pane, text: in the status line of whoever looks at that pane
+	local c
+	while IFS= read -r c; do tmux display-message -c "$c" -d 3000 -l " $2 "; done < <(
+		tmux list-clients -t "$(tmux display-message -p -t "$1" '#{session_id}')" -F '#{client_name}')
 }
 tell() { # one line about what was done, where it can still be read when our window is gone
-	if in_popup; then tmux display-message -l "✓ $1"
+	if [[ -n $POPUP ]]; then flash "$PANE" "✓ $1"
 	elif [[ -n ${ANOTE_NOTIFY:-} ]] && command -v notify-send >/dev/null; then notify-send -a anote -t 2500 anote "$1"
 	else say "$GREEN✓$N $1"; fi
 }
-sorry() { if in_popup; then tmux display-message -l "✖ $1"; else fail "$1"; fi; }
+sorry() { if [[ -n $POPUP ]]; then flash "$PANE" "✖ $1"; else fail "$1"; fi; }
 
 # ── The notes ────────────────────────────────────────────────────────────────
 prepare() {
@@ -166,7 +182,7 @@ copy() { # TEXT -> clipboard and tmux buffer
 	if command -v wl-copy >/dev/null && printf '%s' "$TEXT" | wl-copy --type text/plain >/dev/null 2>&1; then ok=0
 	elif [[ -n ${DISPLAY:-} ]] && command -v xclip >/dev/null && printf '%s' "$TEXT" | xclip -selection clipboard >/dev/null 2>&1; then ok=0
 	elif command -v clipse >/dev/null && printf '%s' "$TEXT" | clipse -c >/dev/null 2>&1; then ok=0; fi
-	if [[ -n ${TMUX:-} ]] && printf '%s' "$TEXT" | tmux load-buffer - 2>/dev/null; then ok=0; fi
+	if [[ -n $PANE ]] && printf '%s' "$TEXT" | tmux load-buffer - 2>/dev/null; then ok=0; fi
 	return $ok
 }
 clipboard() { wl-paste -n 2>/dev/null || xclip -selection clipboard -o 2>/dev/null || tmux show-buffer 2>/dev/null; }
@@ -176,7 +192,7 @@ paste_into() { # pane: type the buffer there. Enter is never pressed, so several
 	if ((lines > 0)) && [[ $(tmux display-message -p -t "$1" '#{bracket_paste_flag}') != 1 ]]; then
 		TEXT=$(tmux show-buffer -b anote)
 		tmux delete-buffer -b anote
-		copy && tmux display-message -l "çok satırlı, buraya yazsam satırlar çalışırdı; panoya kopyaladım"
+		copy && flash "$1" "çok satırlı, buraya yazsam satırlar çalışırdı; panoya kopyaladım"
 		return 1
 	fi
 	tmux paste-buffer -p -d -b anote -t "$1"
@@ -188,10 +204,13 @@ act() { # copy|type, kind, path, line, title
 	used "$2" "$3" "$5"
 	case $1 in
 	type)
-		if ! in_tmux; then copy && tell "tmux yok, panoya kopyalandı: $5"; return; fi
+		if [[ -z $PANE ]]; then copy && tell "tmux açık değil, panoya kopyalandı: $5"; return; fi
 		printf '%s' "$TEXT" | tmux load-buffer -b anote -
-		if in_popup; then paste_into "$TMUX_PANE"
-		else tmux run-shell -b -d 0.3 "$(printf '%q --paste-into %q' "$SELF" "$TMUX_PANE")"; fi # when our own prompt is back
+		if [[ -n $POPUP ]]; then paste_into "$PANE"
+		elif [[ -z ${TMUX:-} ]]; then
+			if paste_into "$PANE"; then tell "tmux'a yazıldı ($(tmux display-message -p -t "$PANE" '#{session_name}')): $5"
+			else tell "çok satırlı, yazılmadı; panoya kopyalandı: $5"; fi
+		else tmux run-shell -b -d 0.3 "$(printf '%q --paste-into %q' "$SELF" "$PANE")"; fi # when our own prompt is back
 		;;
 	copy) if copy; then tell "kopyalandı: $5"; else sorry "pano bulunamadı (wl-copy, xclip, clipse, tmux)"; fi ;;
 	esac
@@ -208,11 +227,11 @@ in_window() { # name, our arguments: a popup is too small to write in and closes
 }
 open() { # path, line
 	used file "$1" "$1"
-	if in_popup; then in_window "${1##*/}" --edit "$1" "$2"; else edit "$1" "$2"; fi
+	if [[ -n $POPUP ]]; then in_window "${1##*/}" --edit "$1" "$2"; else edit "$1" "$2"; fi
 }
 scratch() { # this month's page, with a heading that goes away again if nothing was written
 	local f size sum e
-	if in_popup; then in_window karalama --scratch; return; fi
+	if [[ -n $POPUP ]]; then in_window karalama --scratch; return; fi
 	page
 	f=$PAGE size=$(stat -c %s "$f")
 	printf '\n#### %s\n\n' "$(date "+$DATE_FORMAT")" >>"$f"
@@ -306,8 +325,8 @@ browse() { # what, copy|edit|print for Enter
 		case $key in
 		ctrl-t) what=${NEXT[$what]:-all}; continue ;;
 		ctrl-s) add '' </dev/tty || sleep 1.5; query=''; continue ;;
-		ctrl-f) new_file; ! in_popup || return 0; continue ;;
-		ctrl-g) scratch; ! in_popup || return 0; continue ;;
+		ctrl-f) new_file; [[ -z $POPUP ]] || return 0; continue ;;
+		ctrl-g) scratch; [[ -z $POPUP ]] || return 0; continue ;;
 		esac
 		[[ -n ${path:-} ]] || continue
 		if [[ $key == ctrl-o ]]; then act type "$kind" "$path" "$line" "$title"
@@ -433,6 +452,7 @@ main() {
 	--snapshot) record "anote dışında"; return ;;
 	esac
 	prepare
+	locate
 	case ${1:-} in
 	'') browse all copy ;;
 	-t | --snippet) browse snippet copy ;;

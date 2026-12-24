@@ -52,6 +52,7 @@ while (($#)); do
 done
 
 terminal || exec anote "${args[@]}"
-# The window closes with anote, so what was copied is said in a notification.
-run=("${TERMINAL[@]}" env ANOTE_NOTIFY=1 anote "${args[@]}")
+# The window closes with anote, so what was copied is said in a notification. It is not part of the tmux it may have been
+# started from.
+run=("${TERMINAL[@]}" env -u TMUX -u TMUX_PANE ANOTE_NOTIFY=1 anote "${args[@]}")
 if [[ -n $detach ]]; then setsid -f "${run[@]}" >/dev/null 2>&1; else exec "${run[@]}"; fi
