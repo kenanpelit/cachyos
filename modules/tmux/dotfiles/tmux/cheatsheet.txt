@@ -25,16 +25,24 @@
    prefix + A        Rename window
    prefix + q        Kill window (confirm)
    prefix + R        Reload config
-   prefix + w        Choose-tree (session + window picker)
+   prefix + w        Choose-tree (all windows: name, command, directory)
    prefix + Ctrl-a   Last window
    prefix + a        Send a literal Ctrl-a to the app
 
+ STATUS BAR
+   ⚠ tab (peach)     Window rang the bell: something waits for you
+   ⚠ NAME (left)     Another session has such a window (prefix + ö goes there)
+   ·                 Output since the last visit
+   yellow session    Prefix is active
+   ❐ / ⚏ / 󰒲         Copy mode / synchronize-panes / suspended (F12)
+
  PANE NAVIGATION
    Ctrl + h/j/k      Vim/tmux-aware pane navigation (C-l = clear screen);
-                     passes through to the app in a single or zoomed pane
+                     passes through to the app in a single or zoomed pane,
+                     and always to vim, fzf and the agents (C-j = new line there)
    prefix + h/j/k/l  Move to left/down/up/right pane
    prefix + ü        Show pane numbers (until a key is pressed)
-   prefix + ö        Next window with a bell/activity (⚠: an agent waits for you)
+   prefix + ö        Next window that waits for you (⚠), in any session
 
  PANE RESIZE & SWAP
    prefix + H/J/K/L  Resize pane (repeatable)
@@ -47,8 +55,8 @@
    prefix + _        Vertical split (current directory)
    prefix + -        Horizontal split (current directory)
    prefix + z        Toggle zoom
-   prefix + x        Kill pane
-   prefix + Y        Toggle synchronize-panes
+   prefix + x        Kill pane (asks unless it is an idle shell)
+   prefix + Y        Toggle synchronize-panes (pink border while on)
    (copy mode)       Scrollbar appears while scrolling back
 
  COPY MODE
