@@ -756,7 +756,7 @@ bind s choose-tree -Zs -O name
 
 # ── Popups (anote / tm / large terminal)
 bind 'e' display-popup -w 80% -h 75% -E "~/.local/bin/anote -t"
-bind 'E' display-popup -w 80% -h 75% -E "~/.local/bin/anote -Ms"
+bind 'E' display-popup -w 80% -h 75% -E "~/.local/bin/anote -M"
 bind 'i' display-popup -w 80% -h 75% -E "~/.local/bin/anote -S"
 # These four used to be root-table Alt-m/h/b/k, which stole the keys from every
 # app (Alt-b is backward-word in zsh/readline, Alt-h/k are common nvim maps).
@@ -1083,7 +1083,7 @@ run '~/.config/tmux/plugins/tpm/tpm'
 
  POPUPS
    prefix + e        Anote: snippets (on hay only)
-   prefix + E        Anote: cheat files (on hay only)
+   prefix + E        Anote: all files (on hay only)
    prefix + i        Anote: one-line commands (on hay only)
    prefix + N        Anote: everything (on hay only)
    prefix + T        Large terminal popup (current directory)

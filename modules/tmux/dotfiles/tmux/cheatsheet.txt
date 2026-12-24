@@ -77,7 +77,7 @@
 
  POPUPS
    prefix + e        Anote: snippets (on hay only)
-   prefix + E        Anote: cheat files (on hay only)
+   prefix + E        Anote: all files (on hay only)
    prefix + i        Anote: one-line commands (on hay only)
    prefix + N        Anote: everything (on hay only)
    prefix + T        Large terminal popup (current directory)
