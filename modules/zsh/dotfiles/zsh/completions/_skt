@@ -1,23 +1,36 @@
 #compdef skt
 
-# Completion for skt - servers from ~/.ssh/config, then the sessions used on that server.
+# Completion for skt - servers from ~/.ssh/config, then the sessions used on that server; ssh's letters for way and tunnels.
+
+_skt_hosts() {
+  local -a hosts
+  compset -P '*@' # user@
+  hosts=(${(f)"$(skt --hosts 2>/dev/null)"})
+  _describe -t hosts 'sunucu' hosts
+}
 
 _skt() {
   local curcontext="$curcontext" state line
-  local -a hosts sessions
+  local -a sessions
 
-  _arguments -C -A '-*' \
-    '(-l --list -s --select)'{-s,--select}'[oradaki oturumlardan seç]' \
-    '(-s --select -l --list)'{-l,--list}'[oradaki oturumları göster]' \
-    '(-b --byobu)'{-b,--byobu}"[ortak tmux/byobu'ya bağlan]" \
-    '(- *)'{-h,--help}'[yardım]' \
+  _arguments -C -s \
+    '(-l -N -t)-s[oradaki oturumlardan seç]' \
+    '(-s -N -t)-l[oradaki oturumları göster]' \
+    "-b[ortak tmux/byobu'ya bağlan]" \
+    '-J+[önce bu geçide]:geçit:_skt_hosts' \
+    '-p+[ssh portu]:port: ' \
+    '*-L+[buradaki port → sunucudaki]:8787, cn04\:8787 ya da 8787\:cn04\:49171: ' \
+    '*-D+[SOCKS vekili]:port (4999): ' \
+    '*-R+[sunucudaki port → buradaki]:8080\:80: ' \
+    '-N[oturum açma, yalnız tünel]' \
+    '-m+[tünele açıklama]:açıklama: ' \
+    '-t[tüneller: açık olanlar ve önce açtıkların]' \
+    '(- *)-h[yardım]' \
     '1: :->host' \
     '2: :->session' && return 0
 
   case $state in
-    host)
-      hosts=(${(f)"$(skt --hosts 2>/dev/null)"})
-      _describe -t hosts 'sunucu' hosts ;;
+    host) _skt_hosts ;;
     session)
       sessions=(${(f)"$(skt --sessions "$line[1]" 2>/dev/null)"})
       _describe -t sessions 'oturum' sessions ;;
