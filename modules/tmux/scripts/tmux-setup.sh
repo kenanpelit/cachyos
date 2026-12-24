@@ -11,6 +11,8 @@
 #
 # Needs bash and an internet connection; root or sudo only for packages. Replaced files are kept in
 # ~/.local/state/tmux/setup-backup/<time>/. A running tmux is never restarted or reloaded.
+# On a host named hay: Catppuccin, bar on top, player and kripto. Anywhere else: Tokyo Night, bar at the bottom,
+# neither of the two.
 # Not inside: notes (anote), sesh sessions and the fzf launchers. They are personal and stay where they are.
 set -euo pipefail
 
@@ -76,7 +78,8 @@ pkg_name() { # command -> package
 }
 packages() {
 	local c p need=() want=(less fd bat zoxide)
-	desktop && want+=(playerctl "$([[ -n "${WAYLAND_DISPLAY:-}" ]] && echo wl-copy || echo xclip)")
+	[[ $(uname -n) != hay ]] || want+=(playerctl) # the player widget is on there only
+	desktop && want+=("$([[ -n "${WAYLAND_DISPLAY:-}" ]] && echo wl-copy || echo xclip)")
 	for c in tmux git curl tar awk; do have "$c" || need+=("$c"); done
 	# Debian and Ubuntu install fd and bat under other names.
 	for p in fd:fdfind bat:batcat; do
@@ -337,6 +340,8 @@ exit
 #                                   7) TPM init (must be last)
 #  Written for tmux 3.8, works from 3.2 on: newer options are set with -q, which skips
 #  them silently where they do not exist.
+#  On hay: Catppuccin Mocha, bar on top. On any other host: Tokyo Night, bar at the bottom,
+#  no player and kripto (two %if blocks, sections 1 and 6).
 #  Prefix: C-a  ·  Reload: prefix R  ·  Cheatsheet: prefix ?
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -440,6 +445,30 @@ set -g @cat_pink     "#f38ba8"
 set -g @cat_teal     "#94e2d5"
 # Soft text of the last-window tab.
 set -g @cat_sky_soft  "#82b2d2"
+
+# Every other machine: Tokyo Night (night), so that a tmux on a server inside this one
+# is told apart at a glance. Same roles, hence the same names. The bar's place and its
+# widgets there: "Every other machine" in section 6.
+%if "#{!=:#{host_short},hay}"
+set -g @cat_base     "#1a1b26"
+set -g @cat_surface0 "#292e42"
+set -g @cat_surface1 "#3b4261"
+set -g @cat_overlay0 "#737aa2"
+set -g @cat_overlay2 "#9aa5ce"
+set -g @cat_subtext0 "#a9b1d6"
+set -g @cat_subtext1 "#c0caf5"
+set -g @cat_text     "#c0caf5"
+set -g @cat_accent   "#7aa2f7"
+set -g @cat_blue     "#2ac3de"
+set -g @cat_mauve    "#bb9af7"
+set -g @cat_lavender "#c0caf5"
+set -g @cat_green    "#9ece6a"
+set -g @cat_peach    "#ff9e64"
+set -g @cat_yellow   "#e0af68"
+set -g @cat_pink     "#f7768e"
+set -g @cat_teal     "#73daca"
+set -g @cat_sky_soft "#7dcfff"
+%endif
 
 # tmux's own theme colours (3.8): pane numbers, choose-tree borders and previews,
 # copy-mode line numbers... everything not styled below takes its colour from here.
@@ -896,6 +925,16 @@ set -g @huma-interval     5       # daemon tick (s) — aligned with status-inte
 # (clipboard is now anka clip + the copy-mode binds — see the Clipboard section above)
 
 
+# Every other machine: bar at the bottom, no player and no kripto. An empty coin list also
+# stops huma from asking for prices. (Colours: section 1.)
+%if "#{!=:#{host_short},hay}"
+set -g status-position bottom
+set -g @huma-kripto-coins ''
+set -g @show_kripto 0
+set -g @show_player 0
+%endif
+
+
 # ─── 7) TPM INIT ───────────────────────────────────────────────────────────────
 #  Must be the last line. Scans the @plugin declarations and installs/loads them.
 #  First-time setup: prefix + I (install), prefix + U (update).
@@ -1183,6 +1222,14 @@ _TM_FZF_THEME=(
 	--color='marker:#a6e3a1,fg+:#cdd6f4,prompt:#cba6f7,hl+:#f38ba8'
 	--tiebreak=index
 )
+# hay dışındaki makinelerde Tokyo Night, tmux.conf'taki gibi (sonraki --color öncekini ezer).
+if [[ "$(uname -n)" != hay && "$(uname -n)" != hay.* ]]; then
+	_TM_FZF_THEME+=(
+		--color='bg+:#292e42,bg:#1a1b26,spinner:#bb9af7,hl:#f7768e'
+		--color='fg:#c0caf5,header:#7aa2f7,info:#bb9af7,pointer:#ff9e64'
+		--color='marker:#9ece6a,fg+:#c0caf5,prompt:#bb9af7,hl+:#f7768e'
+	)
+fi
 
 # Tema-aware fzf çağrı yardımcısı. Tema önce, kullanıcı argümanları
 # sonra — böylece site-spesifik --preview / --bind override edebilir.

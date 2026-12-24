@@ -177,6 +177,14 @@ _TM_FZF_THEME=(
 	--color='marker:#a6e3a1,fg+:#cdd6f4,prompt:#cba6f7,hl+:#f38ba8'
 	--tiebreak=index
 )
+# hay dışındaki makinelerde Tokyo Night, tmux.conf'taki gibi (sonraki --color öncekini ezer).
+if [[ "$(uname -n)" != hay && "$(uname -n)" != hay.* ]]; then
+	_TM_FZF_THEME+=(
+		--color='bg+:#292e42,bg:#1a1b26,spinner:#bb9af7,hl:#f7768e'
+		--color='fg:#c0caf5,header:#7aa2f7,info:#bb9af7,pointer:#ff9e64'
+		--color='marker:#9ece6a,fg+:#c0caf5,prompt:#bb9af7,hl+:#f7768e'
+	)
+fi
 
 # Tema-aware fzf çağrı yardımcısı. Tema önce, kullanıcı argümanları
 # sonra — böylece site-spesifik --preview / --bind override edebilir.
