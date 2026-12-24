@@ -2,9 +2,10 @@
 # shellcheck disable=SC2088,SC2317  # "~/..." below is text for the reader; the data at the end is never run
 # tmux-setup - Kenan's tmux on any Linux machine, from this one file.
 #
-#   tmux-setup.sh [install] [-n] [--no-packages]
+#   tmux-setup.sh [install] [-n] [--no-packages] [--own-server]
 #                         install or update: packages, tmux.conf, cheatsheet, helper commands, plugins
 #                         -n only says what it would do; --no-packages leaves the package manager alone
+#                         --own-server see below
 #   tmux-setup.sh check   what is there, what is missing; changes nothing
 #   tmux-setup.sh files   the files inside this script
 #   tmux-setup.sh refresh on the machine the setup is maintained on: embed its current files and plugin versions
@@ -12,8 +13,10 @@
 # Needs bash and an internet connection; root or sudo only for packages. Replaced files are kept in
 # ~/.local/state/tmux/setup-backup/<time>/. A running tmux is never restarted or reloaded.
 # On a host named hay: Catppuccin, bar on top, player and kripto. Anywhere else: Tokyo Night, bar at the bottom,
-# neither of the two, Ctrl-b as a second prefix. Settings of one machine go into ~/.config/tmux/local.conf, which
+# neither of the two, no anote, Ctrl-b as a second prefix. Settings of one machine go into ~/.config/tmux/local.conf, which
 # this script never touches.
+# Where this account also runs byobu (which is a tmux), or with --own-server: the config becomes kenan.conf, which plain
+# tmux and byobu do not read, and the command `kt` starts it on a tmux server of its own. The others notice nothing.
 # Not inside: notes (anote), sesh sessions and the fzf launchers. They are personal and stay where they are.
 set -euo pipefail
 
@@ -35,7 +38,7 @@ EMBED=(
 )
 PLUGINS=(tpm tmux-anka tmux-huma)
 
-DRY='' PACKAGES=1 WARNED=0
+DRY='' PACKAGES=1 WARNED=0 OWN=''
 if [[ -t 1 ]]; then B=$'\e[1m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else B='' G='' Y='' R='' N=''; fi
 step() { printf '\n%s%s%s\n' "$B" "$*" "$N"; }
 ok() { printf '  %s✔%s %s\n' "$G" "$N" "$*"; }
@@ -45,6 +48,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 at_least() { [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" == "$2" ]]; } # at_least <have> <want>
 tmux_version() { tmux -V 2>/dev/null | sed -E 's/^tmux (next-)?//'; }
 same() { [[ -f $1 && -f $2 && "$(sha256sum <"$1")" == "$(sha256sum <"$2")" ]]; } # cmp is not everywhere
+on_hay() { [[ $(uname -n) == hay || $(uname -n) == hay.* ]]; }
 desktop() { [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" && -z "${SSH_CONNECTION:-}" ]]; }
 
 # ── The files at the end of this script ──────────────────────────────────────
@@ -79,8 +83,8 @@ pkg_name() { # command -> package
 	esac
 }
 packages() {
-	local c p need=() want=(less fd bat zoxide)
-	[[ $(uname -n) != hay ]] || want+=(playerctl) # the player widget is on there only
+	local c p need=() want=(less fd zoxide)
+	! on_hay || want+=(playerctl bat) # the player widget and anote, whose previews bat colours
 	desktop && want+=("$([[ -n "${WAYLAND_DISPLAY:-}" ]] && echo wl-copy || echo xclip)")
 	for c in tmux git curl tar awk; do have "$c" || need+=("$c"); done
 	# Debian and Ubuntu install fd and bat under other names.
@@ -152,18 +156,45 @@ tools() {
 	else warn "sesh indirilemedi: prefix Tab ve Ctrl-t çalışmaz"; fi
 }
 
+# ── A server of its own, where others use the same account with byobu ─────────
+OWN_CONF=.config/tmux/kenan.conf
+own_server() {
+	[[ -n $OWN || -e $HOME/$OWN_CONF || -d $HOME/.byobu ]] || [[ $(tmux display-message -p '#{config_files}' 2>/dev/null) == *byobu* ]]
+}
+kt() {
+	cat <<'E'
+#!/usr/bin/env bash
+# kt [session] - Kenan's tmux on a server of its own (socket "kenan"), next to the byobu others use here.
+# kt ls | kill-session ... | kill-server - these go to that server too. Written by tmux-setup.sh.
+t=(tmux -L kenan -f "$HOME/.config/tmux/kenan.conf")
+case ${1:-} in ls | kill-session | kill-server) exec "${t[@]}" "$@" ;; esac
+case ${TMUX:-} in */kenan,*) exec tmux switch-client -t "=${1:-main}" ;; esac
+unset TMUX TMUX_PANE # inside byobu: nested, Ctrl-b is the prefix that gets through
+exec "${t[@]}" new-session -A -s "${1:-main}"
+E
+}
+
 # ── Files ────────────────────────────────────────────────────────────────────
 BACKUP=$HOME/.local/state/tmux/setup-backup/$(date +%Y%m%d-%H%M%S)
 keep() { # move a file below $HOME into the backup
 	mkdir -p "$BACKUP/$(dirname "$1")" && mv "$HOME/$1" "$BACKUP/$1"
 }
 files() {
-	local mode path new
-	while read -r mode path; do
+	local mode path new src
+	[[ -n $DRY ]] || mkdir -p "$HOME/.local/state/tmux" # ':' prompt history
+	while read -r mode src; do
+		path=$src
+		if [[ $src == .local/bin/anote ]] && ! on_hay; then
+			new=$(mktemp) && content "$src" >"$new"
+			if [[ -z $DRY ]] && same "$new" "$HOME/$path"; then keep "$path" && ok "~/$path kaldırıldı: notlar yalnız hay'da"; fi
+			rm -f "$new"
+			continue
+		fi
+		[[ -z $OWN || $src != .config/tmux/tmux.conf ]] || path=$OWN_CONF
 		if [[ -L $HOME/$path ]]; then warn "~/$path bir bağlantı, başka yerden yönetiliyor: dokunmadım"; continue; fi
 		new=$(mktemp)
-		content "$path" >"$new"
-		[[ -s $new ]] || die "bu dosyanın içindeki $path boş; script eksik kopyalanmış olabilir"
+		if [[ $src == kt ]]; then path=.local/bin/kt && kt >"$new"; else content "$src" >"$new"; fi
+		[[ -s $new ]] || die "bu dosyanın içindeki $src boş; script eksik kopyalanmış olabilir"
 		if same "$new" "$HOME/$path"; then ok "~/$path güncel"
 		elif [[ -n $DRY ]]; then ok "~/$path yazılacak"
 		else
@@ -173,13 +204,19 @@ files() {
 			ok "~/$path yazıldı"
 		fi
 		rm -f "$new"
-	done < <(entries)
+	done < <(entries; [[ -z $OWN ]] || echo "755 kt")
+	if [[ -n $OWN ]]; then # ~/.tmux.conf is not ours to move; an earlier install's tmux.conf is
+		if grep -qs 'github.com/kenanpelit' "$CONF/tmux.conf"; then
+			if [[ -n $DRY ]]; then ok "~/.config/tmux/tmux.conf yedeğe alınacak"
+			else keep .config/tmux/tmux.conf && ok "~/.config/tmux/tmux.conf yedeğe alındı; burada $OWN_CONF kullanılıyor"; fi
+		fi
+		return
+	fi
 	# tmux would read this one instead of ~/.config/tmux/tmux.conf.
 	if [[ -e $HOME/.tmux.conf || -L $HOME/.tmux.conf ]]; then
 		if [[ -n $DRY ]]; then warn "~/.tmux.conf yedeğe alınacak, yoksa tmux onu okur"
 		else keep .tmux.conf && ok "~/.tmux.conf yedeğe alındı, yoksa tmux onu okurdu"; fi
 	fi
-	[[ -n $DRY ]] || mkdir -p "$HOME/.local/state/tmux" # ':' prompt history
 }
 
 # ── Plugins, each at the commit this script was made with ────────────────────
@@ -211,20 +248,20 @@ try_conf() {
 	local s=tmux-setup-$$ c out
 	c=$(mktemp)
 	# Without the plugins (they would restore sessions) and the history file (the server writes it on exit).
-	sed -e '/^run .*tpm\/tpm/d' -e '/history-file/d' "$CONF/tmux.conf" >"$c"
+	sed -e '/^run .*tpm\/tpm/d' -e '/history-file/d' "$HOME/$([[ -n $OWN ]] && echo $OWN_CONF || echo .config/tmux/tmux.conf)" >"$c"
 	out=$(
 		exec 2>&1
 		unset TMUX TMUX_PANE
 		tmux -L "$s" -f /dev/null new-session -d 'sleep 30' && tmux -L "$s" source-file "$c" && tmux -L "$s" display-message -p '#{E:status-left}#{E:status-right}' >/dev/null
 	) || out="${out:-tmux başlamadı}"
 	tmux -L "$s" kill-server 2>/dev/null || true
-	rm -f "$c"
+	rm -f "$c" "${TMUX_TMPDIR:-/tmp}/tmux-$EUID/$s"
 	if [[ -z $out ]]; then ok "tmux.conf, tmux $(tmux_version) ile hatasız yüklendi"; else warn "tmux.conf şikâyet etti: $out"; fi
 }
 
 notes() {
 	[[ $(locale charmap 2>/dev/null) == UTF-8 ]] || warn "dil ayarı UTF-8 değil, simgeler bozuk çıkar (ör. LANG=C.UTF-8)"
-	[[ ":${LOGIN_PATH:-$PATH}:" == *":$BIN:"* ]] || ok "$BIN PATH'inde yok; tmux içinde sorun olmaz, dışarıda tm ve anote için ekle"
+	[[ ":${LOGIN_PATH:-$PATH}:" == *":$BIN:"* ]] || ok "$BIN PATH'inde yok; tmux içinde sorun olmaz, dışarıda ${OWN:+kt, }tm ve fzf için ekle"
 	desktop && ! have clipse && warn "clipse yok: prefix Ctrl-v (pano geçmişi) çalışmaz"
 	ok "simgeler, baktığın terminalde bir Nerd Font ister (hay'da Maple Mono NF)"
 }
@@ -250,7 +287,10 @@ install_all() {
 	step "Bitti$([[ -z $DRY ]] || echo ' (deneme: hiçbir şey değişmedi)')$( ((WARNED)) && echo ", $WARNED uyarı var")"
 	[[ -n $DRY ]] && return
 	[[ ! -d $BACKUP ]] || printf '  Eski dosyalar: %s\n  Geri almak için: cp -a %q/. ~/\n' "$BACKUP" "$BACKUP"
-	if tmux ls >/dev/null 2>&1; then echo "  Açık tmux'a almak için: tmux source-file ~/.config/tmux/tmux.conf"; else echo "  Başlat: tmux    Kısayollar: Ctrl-a ?"; fi
+	if [[ -n $OWN ]]; then
+		echo "  Başlat: kt    Kısayollar: Ctrl-a ?"
+		echo "  Burada byobu da var: tmux ve byobu komutlarına, açık oturumlarına dokunmadım."
+	elif tmux ls >/dev/null 2>&1; then echo "  Açık tmux'a almak için: tmux source-file ~/.config/tmux/tmux.conf"; else echo "  Başlat: tmux    Kısayollar: Ctrl-a ?"; fi
 }
 
 check() {
@@ -306,6 +346,7 @@ main() {
 		install | check | files | refresh) cmd=$a ;;
 		-n | --dry-run) DRY=1 ;;
 		--no-packages) PACKAGES='' ;;
+		--own-server) OWN=1 ;;
 		-h | --help) sed -n '3,/^set -e/{/^set -e/d;s/^# \{0,1\}//p;}' "$SELF"; return ;;
 		*) die "bilinmeyen seçenek: $a (yardım: -h)" ;;
 		esac
@@ -313,6 +354,7 @@ main() {
 	[[ -f $SELF ]] || die "bu script bir dosya olarak çalışmalı (içindeki ayarları kendinden okur): önce indir, sonra bash tmux-setup.sh"
 	LOGIN_PATH=$PATH PATH=$BIN:$PATH
 	[[ $cmd == refresh ]] || [[ $(tail -n1 "$SELF") == "#@@ EOF" ]] || die "bu dosya eksik (yarım inmiş olabilir), yeniden kopyala"
+	if [[ $cmd != refresh ]] && own_server; then OWN=1; fi
 	case $cmd in
 	install) install_all ;;
 	check) check ;;
@@ -343,7 +385,7 @@ exit
 #  Written for tmux 3.8, works from 3.2 on: newer options are set with -q, which skips
 #  them silently where they do not exist.
 #  On hay: Catppuccin Mocha, bar on top. On any other host: Tokyo Night, bar at the bottom,
-#  no player and kripto (two %if blocks, sections 1 and 6), C-b as a second prefix.
+#  no player and kripto (two %if blocks, sections 1 and 6), C-b as a second prefix, no anote.
 #  Prefix: C-a  ·  Reload: prefix R  ·  Cheatsheet: prefix ?
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -575,7 +617,9 @@ bind a   send-prefix     # C-a a   → send a literal C-a to the inner app (scre
 bind C-a last-window     # C-a C-a → toggle last window (screen-style)
 
 # Reload config
-bind R source-file ~/.config/tmux/tmux.conf \; display-message "Config reloaded!"
+# (this file, under whatever name it was loaded: next to a byobu it is kenan.conf, see tmux-setup.sh)
+set -gF @conf '#{?current_file,#{current_file},~/.config/tmux/tmux.conf}'
+bind R run-shell 'tmux source-file "#{@conf}" && tmux display-message "Config reloaded!"'
 
 # ── Window
 bind A      command-prompt -I "#W" "rename-window '%%'"
@@ -859,6 +903,8 @@ set  -g  @status_right "#{T:@status_extra}#{?#{E:@mode_badge},#{E:@sr_mode},}#{@
 set -g @plugin 'tmux-plugins/tpm'                      # plugin manager (itself)
 set -g @plugin 'kenanpelit/tmux-anka'                  # session save/restore + switcher + sessionist (replaces resurrect + continuum + sessionx + sessionist)
 set -g @plugin 'kenanpelit/tmux-huma'                  # status + window-icon + sane defaults (replaces online-status, prefix-highlight, ssh-status, kripto, playerctl, nerd-font-window-name, sensible)
+# TPM looks for the lines above in tmux.conf only; under another name (see tmux-setup.sh) it is told here.
+if-shell -F '#{==:#{b:@conf},kenan.conf}' "set -g @tpm_plugins 'tmux-plugins/tpm kenanpelit/tmux-anka kenanpelit/tmux-huma'"
 
 
 # ─── 6) PLUGIN SETTINGS ────────────────────────────────────────────────────────
@@ -939,6 +985,11 @@ set -g @show_player 0
 # Reached from inside hay's tmux, which keeps C-a for itself: C-b is a prefix there too.
 set -g prefix2 C-b
 bind C-b send-prefix -2
+# No notes there, so no anote: its keys go back to tmux's own use, if they have one.
+unbind e
+unbind N
+bind E select-layout -E
+bind i display-message
 %endif
 
 # Settings of one machine only, if it has any (tmux-setup.sh never touches the file), e.g.
@@ -1031,10 +1082,10 @@ run '~/.config/tmux/plugins/tpm/tpm'
    prefix + > / <    Buffer to clipboard / paste from clipboard
 
  POPUPS
-   prefix + e        Anote text note
-   prefix + E        Anote markdown
-   prefix + i        Anote snippet
-   prefix + N        Anote (general)
+   prefix + e        Anote text note (on hay only)
+   prefix + E        Anote markdown (on hay only)
+   prefix + i        Anote snippet (on hay only)
+   prefix + N        Anote (general) (on hay only)
    prefix + T        Large terminal popup (current directory)
    prefix + Shift-Tab Floating pane (persistent, bottom-centre; tmux 3.8)
    prefix + B        tm buffer

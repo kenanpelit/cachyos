@@ -76,10 +76,10 @@
    prefix + > / <    Buffer to clipboard / paste from clipboard
 
  POPUPS
-   prefix + e        Anote text note
-   prefix + E        Anote markdown
-   prefix + i        Anote snippet
-   prefix + N        Anote (general)
+   prefix + e        Anote text note (on hay only)
+   prefix + E        Anote markdown (on hay only)
+   prefix + i        Anote snippet (on hay only)
+   prefix + N        Anote (general) (on hay only)
    prefix + T        Large terminal popup (current directory)
    prefix + Shift-Tab Floating pane (persistent, bottom-centre; tmux 3.8)
    prefix + B        tm buffer
