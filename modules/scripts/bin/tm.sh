@@ -6,38 +6,38 @@
 # ==============================================================================
 #######################################
 #
-# tm.sh - Birleşik Tmux Yönetim Aracı
+# tm.sh - Tmux manager
 #
 # Version: 2.0.0
 # Date: 2025-10-30
 # Author: Kenan Pelit
 # Description: Comprehensive Tmux management, session, layouts, buffers, plugins, and more
 #
-# Bu script birçok tmux yardımcı programını tek bir komut satırı aracında birleştirir:
+# Several tmux helpers in one command line tool:
 #
-# - Oturum Yönetimi:
-#   - Oturum oluştur, bağlan, sonlandır, listele
-#   - Akıllı oturum adlandırma (git/dizin tabanlı)
-#   - Layout şablonları (1-5 panel düzeni)
+# - Sessions:
+#   - Create, attach, end, list
+#   - Names taken from the git repository or the directory
+#   - Layout templates (1-5 panes)
 #
-# - Pano ve Buffer Yönetimi:
-#   - Tmux buffer yönetimi
-#   - Sistem panosu entegrasyonu
-#   - Sık kullanılan komutlar için hızlandırma
+# - Clipboard and buffers:
+#   - Tmux buffers
+#   - System clipboard
+#   - Quick access to frequent commands
 #
-# - Eklenti Yönetimi:
-#   - Eklenti kurulumu ve güncelleme
-#   - TPM entegrasyonu
+# - Plugins:
+#   - Install and update
+#   - TPM integration
 #
-# - Yapılandırma:
-#   - Yapılandırma yedekleme ve geri yükleme
-#   - Terminal entegrasyonu (kitty/alacritty)
+# - Configuration:
+#   - Back up and restore
+#   - Terminal integration (kitty/alacritty)
 #
 # License: MIT
 #
 #######################################
 
-# Katı hata yönetimi
+# Strict error handling
 set -euo pipefail
 
 # Script metadata
@@ -60,12 +60,12 @@ cmd_exists() { command -v "$1" >/dev/null 2>&1; }
 require_cmd() {
 	local name="$1"
 	if ! cmd_exists "$name"; then
-		error "Komut bulunamadı: $name"
+		error "Command not found: $name"
 		exit 1
 	fi
 }
 
-# Global yapılandırma
+# Global configuration
 readonly VERSION="2.0.0"
 readonly CONFIG_DIR="${HOME}/.config/tmux"
 readonly PLUGIN_DIR="${CONFIG_DIR}/plugins"
@@ -82,29 +82,29 @@ tmux_cmd() {
 	"${TMUX_BIN:-tmux}" "$@"
 }
 
-# Soft tmux çağrısı — başarısız olursa DEBUG=1 modunda log'lar, ama
-# script'i durdurmaz. set -e altında "|| true" sessizce yutuyordu.
+# Soft tmux call: a failure is logged with DEBUG=1 and does not stop the script.
+# Under set -e a plain "|| true" swallowed it silently.
 tmux_try() {
 	if ! tmux_cmd "$@" 2>/dev/null; then
-		debug "tmux başarısız: $*"
+		debug "tmux failed: $*"
 		return 1
 	fi
 }
 
-# Dizinler gerekli olduğunda lazy oluşturulur (eskiden tepe-seviye
-# mkdir vardı; "tm.sh version" / "help" çağrılarında bile dosya
-# sistemine yazıyordu). Use-site'lar ensure_dir ile yaratır.
+# Directories are created when they are needed (a top-level mkdir used to
+# write to the file system even for "tm.sh version" / "help"). Whoever
+# uses one creates it with ensure_dir.
 ensure_dir() {
 	local d="$1"
 	[[ -d "$d" ]] && return 0
 	if ! mkdir -p "$d" 2>/dev/null; then
-		error "Dizin oluşturulamadı: $d"
+		error "Could not create directory: $d"
 		return 1
 	fi
 }
 
-# Renk tanımlamaları — TTY değilse veya NO_COLOR set ise devre dışı.
-# log() stdout, error() stderr'e yazıyor; her ikisi de TTY ise renk aç.
+# Colours: off without a TTY or with NO_COLOR.
+# log() writes to stdout, error() to stderr; both have to be a TTY.
 if [[ -t 1 && -t 2 && -z "${NO_COLOR:-}" ]]; then
 	RED='\033[0;31m'
 	GREEN='\033[0;32m'
@@ -118,7 +118,7 @@ else
 fi
 readonly RED GREEN YELLOW BLUE MAGENTA CYAN NC
 
-# Mesaj fonksiyonları - timestamp eklendi
+# Messages, with a timestamp
 log() {
 	local level="$1"
 	local color="$2"
@@ -159,9 +159,9 @@ debug() {
 	fi
 }
 
-# Catppuccin Mocha fzf tema argümanları — scope'lu (eskiden global
-# FZF_DEFAULT_OPTS export ediliyordu, kullanıcının normal fzf
-# ayarlarını script ömrünce eziyordu). fzf_themed() üzerinden kullan.
+# Catppuccin Mocha arguments for fzf, scoped (exporting FZF_DEFAULT_OPTS
+# overrode the user's own fzf settings while the script ran).
+# Use them through fzf_themed().
 _TM_FZF_THEME=(
 	-e -i
 	--info=inline
@@ -177,7 +177,7 @@ _TM_FZF_THEME=(
 	--color='marker:#a6e3a1,fg+:#cdd6f4,prompt:#cba6f7,hl+:#f38ba8'
 	--tiebreak=index
 )
-# hay dışındaki makinelerde Tokyo Night, tmux.conf'taki gibi (sonraki --color öncekini ezer).
+# Tokyo Night on every host but hay, as in tmux.conf (a later --color overrides an earlier one).
 if [[ "$(uname -n)" != hay && "$(uname -n)" != hay.* ]]; then
 	_TM_FZF_THEME+=(
 		--color='bg+:#292e42,bg:#1a1b26,spinner:#bb9af7,hl:#f7768e'
@@ -186,11 +186,11 @@ if [[ "$(uname -n)" != hay && "$(uname -n)" != hay.* ]]; then
 	)
 fi
 
-# Tema-aware fzf çağrı yardımcısı. Tema önce, kullanıcı argümanları
-# sonra — böylece site-spesifik --preview / --bind override edebilir.
+# fzf with the theme. The theme comes first and the caller's arguments
+# after it, so that a call can override --preview / --bind.
 fzf_themed() {
 	local prompt="${1:-Tmux} ❯ "
-	local header="${2:-CTRL-R: Yenile | ESC: Çık}"
+	local header="${2:-CTRL-R: Reload | ESC: Quit}"
 	shift 2 || true
 	fzf "${_TM_FZF_THEME[@]}" --prompt="$prompt" --header="$header" "$@"
 }
@@ -199,20 +199,20 @@ fzf_themed() {
 # HELPER FUNCTIONS
 #--------------------------------------
 
-# Tmux kurulu mu kontrol et
+# Is tmux installed
 check_tmux() {
 	if [[ -z "${TMUX_BIN:-}" ]]; then
-		error "Tmux kurulu değil. Lütfen önce tmux'u kurun."
+		error "tmux is not installed. Install it first."
 		exit 1
 	fi
 }
 
-# Tmux oturumu içinde miyiz
+# Are we inside a tmux session
 is_in_tmux() {
 	[[ -n "${TMUX:-}" ]]
 }
 
-# Oturum var mı kontrolü (tam eşleşme)
+# Does the session exist (exact match)
 has_session_exact() {
 	check_tmux
 	local name="${1:-}"
@@ -227,29 +227,29 @@ has_session_exact() {
 	tmux_cmd list-sessions -F "#{session_name}" 2>/dev/null | grep -Fxq -- "$name"
 }
 
-# Oturum adı doğrulaması - daha geniş karakter desteği
+# Validate a session name
 validate_session_name() {
 	local name="$1"
 
 	if [[ -z "$name" ]]; then
-		error "Oturum adı boş olamaz."
+		error "The session name is empty."
 		return 1
 	fi
 
 	if [[ "$name" =~ [^a-zA-Z0-9_.-] ]]; then
-		error "Geçersiz oturum adı: '$name'. Sadece harf, rakam, tire, alt çizgi ve nokta kullanabilirsiniz."
+		error "Invalid session name: '$name'. Use letters, digits, dashes, underscores and dots only."
 		return 1
 	fi
 
 	if [[ "${#name}" -gt 50 ]]; then
-		error "Oturum adı çok uzun (maksimum 50 karakter)."
+		error "The session name is too long (50 characters at most)."
 		return 1
 	fi
 
 	return 0
 }
 
-# Mevcut dizin veya git reposuna göre oturum adı al
+# Session name from the git repository or the current directory
 get_session_name() {
 	local dir_name="${PWD##*/}"
 
@@ -265,31 +265,31 @@ get_session_name() {
 	echo "$dir_name"
 }
 
-# Oturuma bağlan veya zaten bağlıysa değiştir
+# Attach to the session, or switch to it from inside tmux
 attach_or_switch() {
 	local session_name="$1"
 
 	if ! has_session_exact "$session_name"; then
-		error "Oturum '$session_name' bulunamadı."
+		error "No session named '$session_name'."
 		return 1
 	fi
 
 	if is_in_tmux; then
 		if ! tmux_cmd switch-client -t "$session_name" 2>/dev/null; then
-			error "'$session_name' oturumuna geçilemedi."
+			error "Could not switch to session '$session_name'."
 			return 1
 		fi
 	else
 		if ! tmux_cmd attach-session -t "$session_name" 2>/dev/null; then
-			error "'$session_name' oturumuna bağlanılamadı."
+			error "Could not attach to session '$session_name'."
 			return 1
 		fi
 	fi
 
-	success "Oturum '$session_name' aktif."
+	success "Session '$session_name' is active."
 }
 
-# Belirli bir mod için gerekli bağımlılıkları kontrol et
+# Check what a mode depends on
 check_requirements() {
 	local mode="$1"
 	local req_failed=0
@@ -301,16 +301,16 @@ check_requirements() {
 	"buffer")
 		check_tmux
 		if ! is_in_tmux; then
-			error "Tmux oturumunda değilsiniz. Lütfen tmux içinde çalıştırın."
+			error "Not inside a tmux session. Run this from within tmux."
 			req_failed=1
 		fi
 		;;
 	"clipboard")
 		# Clipboard backends:
-		# - cliphist + wl-clipboard: fzf üzerinden geçmiş seçimi + silme
-		# - clipse: kendi TUI/clipboard history ekranını açar (cliphist olmadan da çalışır)
+		# - cliphist + wl-clipboard: pick from and delete in the history with fzf
+		# - clipse: opens its own history screen (works without cliphist)
 		#
-		# Manuel seçim:
+		# Manual choice:
 		#   TM_CLIPBOARD_BACKEND=cliphist tm.sh clip
 		#   TM_CLIPBOARD_BACKEND=clipse   tm.sh clip
 		local backend="${TM_CLIPBOARD_BACKEND:-auto}"
@@ -329,34 +329,34 @@ check_requirements() {
 		case "$backend" in
 		cliphist)
 			if ! command -v cliphist &>/dev/null; then
-				error "cliphist kurulu değil!"
-				info "Gerekli: cliphist + wl-clipboard (wl-copy/wl-paste)"
+				error "cliphist is not installed!"
+				info "Needed: cliphist + wl-clipboard (wl-copy/wl-paste)"
 				req_failed=1
 			fi
 			if ! command -v wl-copy &>/dev/null; then
-				error "wl-clipboard kurulu değil!"
-				info "Gerekli: wl-clipboard (wl-copy/wl-paste)"
+				error "wl-clipboard is not installed!"
+				info "Needed: wl-clipboard (wl-copy/wl-paste)"
 				req_failed=1
 			fi
 			;;
 		clipse)
 			if ! command -v clipse &>/dev/null; then
-				error "clipse kurulu değil!"
-				info "Alternatif olarak cliphist + wl-clipboard kullanabilirsin."
+				error "clipse is not installed!"
+				info "cliphist + wl-clipboard works as well."
 				req_failed=1
 			fi
 			;;
 		*)
-			error "Bilinmeyen clipboard backend: $backend"
+			error "Unknown clipboard backend: $backend"
 			req_failed=1
 			;;
 		esac
 
 		if [[ "$req_failed" -ne 0 ]]; then
-			info "Çözümler:"
-			info "  - (Önerilen) cliphist + wl-clipboard (wl-copy/wl-paste)"
-			info "  - Alternatif: clipse"
-			info "Backend seçimi:"
+			info "Solutions:"
+			info "  - (Recommended) cliphist + wl-clipboard (wl-copy/wl-paste)"
+			info "  - Alternative: clipse"
+			info "Choosing a backend:"
 			info "  TM_CLIPBOARD_BACKEND=cliphist tm.sh clip"
 			info "  TM_CLIPBOARD_BACKEND=clipse   tm.sh clip"
 		fi
@@ -364,22 +364,22 @@ check_requirements() {
 	"plugin")
 		check_tmux
 		if ! command -v git &>/dev/null; then
-			error "git kurulu değil!"
+			error "git is not installed!"
 			req_failed=1
 		fi
 		;;
 	"speed")
 		if ! command -v fzf >/dev/null 2>&1; then
-			error "fzf kurulu değil!"
+			error "fzf is not installed!"
 			req_failed=1
 		fi
 		if ! command -v find >/dev/null 2>&1; then
-			error "find komutu bulunamadı (coreutils/findutils)!"
+			error "find is missing (findutils)!"
 			req_failed=1
 		fi
 		if [[ ! -d "$FZF_DIR" ]]; then
-			warn "Komut dizini bulunamadı: $FZF_DIR"
-			info "Dizin oluşturuluyor..."
+			warn "No command directory: $FZF_DIR"
+			info "Creating it..."
 			mkdir -p "$FZF_DIR"
 		fi
 		;;
@@ -387,7 +387,7 @@ check_requirements() {
 		check_tmux
 		for cmd in fzf git; do
 			if ! command -v "$cmd" &>/dev/null; then
-				error "$cmd kurulu değil!"
+				error "$cmd is not installed!"
 				req_failed=1
 			fi
 		done
@@ -397,7 +397,7 @@ check_requirements() {
 	return "$req_failed"
 }
 
-# Terminal tespiti - genişletilmiş destek
+# Detect the terminal
 detect_terminal() {
 	if [[ -n "${KITTY_WINDOW_ID:-}" ]] || command -v kitty >/dev/null 2>&1; then
 		echo "kitty"
@@ -410,25 +410,25 @@ detect_terminal() {
 	fi
 }
 
-# Tmux soket dosyalarını temizle
+# Remove tmux socket files
 clean_sockets() {
-	warn "Soket dosyaları temizleniyor..."
+	warn "Removing socket files..."
 
 	if [[ -d "$SOCKET_DIR" ]]; then
 		for socket in "$SOCKET_DIR"/*; do
 			if [[ -S "$socket" ]]; then
 				rm -f "$socket" 2>/dev/null || true
-				debug "Soket silindi: $socket"
+				debug "Socket removed: $socket"
 			fi
 		done
 	fi
 
 	tmux_cmd kill-server >/dev/null 2>&1 || true
 	sleep 1
-	success "Soketler temizlendi"
+	success "Sockets removed"
 }
 
-# Tmux sürüm kontrolü
+# Check the tmux version
 check_tmux_version() {
 	local required_version="3.0"
 	local current_version_str cur_major cur_minor req_major req_minor
@@ -446,13 +446,13 @@ check_tmux_version() {
 		return 0
 	fi
 
-	# Basit sürüm karşılaştırması (bc gerektirmeyen)
+	# Simple version comparison (without bc)
 	req_major="${required_version%%.*}"
 	req_minor="${required_version##*.}"
 
 	if [[ "$cur_major" -lt "$req_major" ]] ||
 		[[ "$cur_major" -eq "$req_major" && "$cur_minor" -lt "$req_minor" ]]; then
-		warn "Tmux sürümü eski: ${cur_major}.${cur_minor} (Önerilen: $required_version+)"
+		warn "tmux is old: ${cur_major}.${cur_minor} (recommended: $required_version+)"
 	fi
 }
 
@@ -460,57 +460,57 @@ check_tmux_version() {
 # SESSION MANAGEMENT
 #--------------------------------------
 
-# Tüm tmux oturumlarını listele - gelişmiş format
+# List all tmux sessions
 list_sessions() {
 	check_tmux
 
 	local sessions
-	if ! sessions="$(tmux_cmd list-sessions -F "#{session_name}: #{session_windows} pencere, #{session_attached} bağlı#{?session_grouped, (gruplu),}" 2>/dev/null)"; then
-		warn "Aktif oturum yok"
+	if ! sessions="$(tmux_cmd list-sessions -F "#{session_name}: #{session_windows} windows, #{session_attached} attached#{?session_grouped, (grouped),}" 2>/dev/null)"; then
+		warn "No active sessions"
 		return 0
 	fi
 
-	info "Mevcut oturumlar:"
+	info "Sessions:"
 	while IFS= read -r line; do
 		echo "  • $line"
 	done <<<"$sessions"
 }
 
-# Tmux oturumunu sonlandır
+# End a tmux session
 kill_session() {
 	local session_name="$1"
 
 	if ! has_session_exact "$session_name"; then
-		error "Oturum '$session_name' bulunamadı"
+		error "No session named '$session_name'"
 		return 1
 	fi
 
-	# Eğer şu an bu oturumun içindeysek uyar
+	# Warn when we are inside this session
 	if is_in_tmux && [[ "$(tmux_cmd display-message -p '#S')" == "$session_name" ]]; then
-		warn "Şu anda bu oturumun içindesiniz!"
-		read -p "Yine de sonlandırmak istiyor musunuz? (e/H): " -n 1 -r
+		warn "You are inside this session!"
+		read -p "End it anyway? (y/N): " -n 1 -r
 		echo
-		if [[ ! $REPLY =~ ^[Ee]$ ]]; then
-			info "İptal edildi"
+		if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+			info "Cancelled"
 			return 0
 		fi
 	fi
 
 	if tmux_cmd kill-session -t "$session_name" 2>/dev/null; then
-		success "Oturum '$session_name' sonlandırıldı"
+		success "Session '$session_name' ended"
 	else
-		warn "İlk denemede sonlandırılamadı; soket temizliği deneniyor..."
+		warn "Could not end it; trying again without the old sockets..."
 		clean_sockets
 		if tmux_cmd kill-session -t "$session_name" 2>/dev/null; then
-			success "Oturum '$session_name' sonlandırıldı (soket temizliği sonrası)"
+			success "Session '$session_name' ended (after removing the sockets)"
 		else
-			error "Oturum '$session_name' sonlandırılamadı"
+			error "Could not end session '$session_name'"
 			return 1
 		fi
 	fi
 }
 
-# Yeni oturum oluştur veya mevcut oturuma bağlan
+# Create a session, or attach to it if it exists
 create_session() {
 	local session_name="$1"
 	local layout="${2:-}"
@@ -520,42 +520,42 @@ create_session() {
 	fi
 
 	if has_session_exact "$session_name"; then
-		info "Oturum '$session_name' zaten var, bağlanıyor..."
+		info "Session '$session_name' exists, attaching..."
 
-		# Oturum zaten başka yerde bağlıysa ve biz tmux içinde değilsek yeni pencere oluştur
+		# Attached elsewhere and we are not inside tmux: create a new window
 		if ! is_in_tmux && tmux_cmd list-sessions 2>/dev/null | grep -q "^${session_name}: .* (attached)$"; then
-			warn "Oturum başka yerde bağlı, yeni pencere oluşturuluyor..."
+			warn "The session is attached elsewhere, creating a new window..."
 			local window_count
 			window_count=$(tmux_cmd list-windows -t "$session_name" 2>/dev/null | wc -l)
-			debug "Mevcut pencere sayısı: $window_count"
-			tmux_cmd new-window -t "$session_name" 2>/dev/null || warn "Yeni pencere oluşturulamadı"
+			debug "Windows: $window_count"
+			tmux_cmd new-window -t "$session_name" 2>/dev/null || warn "Could not create a new window"
 		fi
 
 		attach_or_switch "$session_name"
 	else
-		info "Yeni oturum oluşturuluyor: '$session_name'..."
+		info "Creating session '$session_name'..."
 
 		if ! tmux_cmd new-session -d -s "$session_name" 2>/dev/null; then
-			warn "Oturum oluşturulamadı, soket temizliği deneniyor..."
+			warn "Could not create the session; trying again without the old sockets..."
 			clean_sockets
 
 			if ! tmux_cmd new-session -d -s "$session_name" 2>/dev/null; then
-				error "Temizlikten sonra bile oturum oluşturulamadı!"
+				error "Still could not create the session!"
 				return 1
 			fi
 		fi
 
-		# Layout belirtilmişse uygula
+		# Apply the layout, if one was given
 		if [[ -n "$layout" ]]; then
 			create_layout "$session_name" "$layout"
 		fi
 
-		success "Oturum oluşturuldu, bağlanıyor..."
+		success "Session created, attaching..."
 		attach_or_switch "$session_name"
 	fi
 }
 
-# Yeni terminal penceresinde oturum aç
+# Open the session in a new terminal window
 open_session_in_terminal() {
 	local terminal_type="$1"
 	local session_name="$2"
@@ -569,7 +569,7 @@ open_session_in_terminal() {
 	case "$terminal_type" in
 	kitty)
 		if ! cmd_exists kitty; then
-			error "Kitty terminal kurulu değil!"
+			error "kitty is not installed!"
 			return 1
 		fi
 		kitty --class="$class_name" \
@@ -579,7 +579,7 @@ open_session_in_terminal() {
 		;;
 	alacritty)
 		if ! cmd_exists alacritty; then
-			error "Alacritty terminal kurulu değil!"
+			error "alacritty is not installed!"
 			return 1
 		fi
 		alacritty --class "$class_name" \
@@ -588,49 +588,49 @@ open_session_in_terminal() {
 			-e bash -c "$script_path session create \"$session_name\" $layout" &
 		;;
 	*)
-		error "Desteklenmeyen terminal türü: $terminal_type"
-		info "Desteklenen terminaller: kitty, alacritty"
+		error "Unsupported terminal: $terminal_type"
+		info "Supported terminals: kitty, alacritty"
 		return 1
 		;;
 	esac
 
-	success "Terminal başlatıldı: '$session_name'"
+	success "Terminal started: '$session_name'"
 }
 
 #--------------------------------------
 # LAYOUT FUNCTIONS
 #--------------------------------------
 
-# Çeşitli tmux düzenleri oluştur
+# Create one of the tmux layouts
 create_layout() {
 	local session_name="$1"
 	local layout_num="$2"
 	local shell_cmd="${SHELL:-/bin/zsh} -l"
-	# Layout pencerelerinin başlangıç dizini — env ile override edilebilir.
+	# Directory the layout windows start in; can be set through the environment.
 	local cwd="${TM_LAYOUT_CWD:-$HOME}"
-	# Pencerelere ad verilmez: `-n` tmux'ın otomatik adlandırmasını (simge + dizin) kapatır.
+	# Windows get no name: `-n` turns off tmux's automatic one (icon + directory).
 
 	if ! has_session_exact "$session_name"; then
-		error "Oturum '$session_name' bulunamadı."
+		error "No session named '$session_name'."
 		return 1
 	fi
 
-	info "Oturum '$session_name' için düzen $layout_num oluşturuluyor..."
+	info "Creating layout $layout_num in session '$session_name'..."
 
 	case "$layout_num" in
 	1)
-		# Tek panel düzeni (sadece yeni pencere, split yok — placeholder)
+		# One pane (just a new window, no split)
 		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try select-pane -t 1
 		;;
 	2)
-		# İki panel düzeni (dikey bölme - %80 üst)
+		# Two panes (vertical split, 80%)
 		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -v -l 80% -c "$cwd"
 		tmux_try select-pane -t 2
 		;;
 	3)
-		# Üç panel L-şekilli düzen
+		# Three panes, L shape
 		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -h -l 80% -c "$cwd"
 		tmux_try select-pane -t 2
@@ -638,7 +638,7 @@ create_layout() {
 		tmux_try select-pane -t 3
 		;;
 	4)
-		# Dört panel grid düzeni
+		# Four panes, grid
 		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -h -l 80% -c "$cwd"
 		tmux_try split-window -v -l 80% -c "$cwd"
@@ -647,7 +647,7 @@ create_layout() {
 		tmux_try select-pane -t 4
 		;;
 	5)
-		# Beş panel düzeni
+		# Five panes
 		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -h -l 70% -c "$cwd"
 		tmux_try split-window -h -l 50% -c "$cwd"
@@ -658,19 +658,19 @@ create_layout() {
 		tmux_try select-pane -t 5
 		;;
 	*)
-		error "Geçersiz düzen numarası: $layout_num (1-5 arası olmalı)"
+		error "Invalid layout number: $layout_num (1 to 5)"
 		return 1
 		;;
 	esac
 
-	success "Düzen $layout_num oluşturuldu"
+	success "Layout $layout_num created"
 }
 
 #--------------------------------------
 # BUFFER MANAGEMENT
 #--------------------------------------
 
-# Buffer modunu işle - geliştirilmiş
+# Buffer mode
 handle_buffer_mode() {
 	if ! check_requirements "buffer"; then
 		return 1
@@ -680,15 +680,15 @@ handle_buffer_mode() {
 	buffer_count=$(tmux_cmd list-buffers 2>/dev/null | wc -l)
 
 	if [[ "$buffer_count" -eq 0 ]]; then
-		warn "Hiç buffer yok"
+		warn "No buffers"
 		return 0
 	fi
 
-	info "Buffer sayısı: $buffer_count"
+	info "Buffers: $buffer_count"
 
 	local selected
 	selected=$(tmux_cmd list-buffers -F "#{buffer_name}: #{buffer_sample}" 2>/dev/null |
-		fzf_themed "Buffer" "ENTER: Kopyala | CTRL-D: Sil | ESC: Çık" \
+		fzf_themed "Buffer" "ENTER: Copy | CTRL-D: Delete | ESC: Quit" \
 			--delimiter=': ' \
 			--preview 'tmux show-buffer -b {1}' \
 			--preview-window=up:70%:wrap \
@@ -700,9 +700,9 @@ handle_buffer_mode() {
 		buffer_name="${selected%%:*}"
 
 		if tmux_cmd show-buffer -b "$buffer_name" | wl-copy 2>/dev/null; then
-			success "Buffer kopyalandı: $buffer_name"
+			success "Buffer copied: $buffer_name"
 		else
-			error "Buffer kopyalanamadı"
+			error "Could not copy the buffer"
 			return 1
 		fi
 	fi
@@ -712,7 +712,7 @@ handle_buffer_mode() {
 # CLIPBOARD MANAGEMENT
 #--------------------------------------
 
-# Pano modunu işle
+# Clipboard mode
 handle_clipboard_mode() {
 	if ! check_requirements "clipboard"; then
 		return 1
@@ -732,16 +732,16 @@ handle_clipboard_mode() {
 	if [[ "$backend" == "cliphist" ]]; then
 		local selected
 		selected=$(cliphist list |
-			fzf_themed "Clipboard" "ENTER: Yapıştır | CTRL-D: Sil | ESC: Çık" \
+			fzf_themed "Clipboard" "ENTER: Copy | CTRL-D: Delete | ESC: Quit" \
 				--preview 'echo {} | cliphist decode' \
 				--preview-window=up:70%:wrap \
 				--bind 'ctrl-d:execute(echo {} | cliphist delete)+reload(cliphist list)')
 
 		if [[ -n "$selected" ]]; then
 			if echo "$selected" | cliphist decode | wl-copy 2>/dev/null; then
-				success "Panoya kopyalandı"
+				success "Copied to the clipboard"
 			else
-				error "Panoya kopyalanamadı"
+				error "Could not copy to the clipboard"
 				return 1
 			fi
 		fi
@@ -749,14 +749,14 @@ handle_clipboard_mode() {
 	fi
 
 	if [[ "$backend" == "clipse" ]]; then
-		# Clipse kendi içinde geçmişi listeler, seçer, pin/sil işlemlerini yapar.
-		# tm.sh sadece bu arayüzü açar.
-		info "Clipse açılıyor (clipboard history)..."
+		# clipse lists, picks, pins and deletes by itself.
+		# tm.sh only opens it.
+		info "Opening clipse (clipboard history)..."
 		clipse
 		return $?
 	fi
 
-	error "Bilinmeyen clipboard backend: $backend"
+	error "Unknown clipboard backend: $backend"
 	return 1
 }
 
@@ -764,7 +764,7 @@ handle_clipboard_mode() {
 # PLUGIN MANAGEMENT
 #--------------------------------------
 
-# Eklenti kur
+# Install a plugin
 install_plugin() {
 	local plugin_name="$1"
 	local repo_url="$2"
@@ -773,38 +773,38 @@ install_plugin() {
 	ensure_dir "$PLUGIN_DIR" || return 1
 
 	if [[ -d "$plugin_path" ]]; then
-		warn "Eklenti zaten kurulu: $plugin_name"
-		read -p "Güncelleme yapmak ister misiniz? (e/H): " -n 1 -r
+		warn "Plugin is already installed: $plugin_name"
+		read -p "Update it? (y/N): " -n 1 -r
 		echo
-		if [[ $REPLY =~ ^[Ee]$ ]]; then
-			info "Eklenti güncelleniyor: $plugin_name"
+		if [[ $REPLY =~ ^[Yy]$ ]]; then
+			info "Updating plugin: $plugin_name"
 			if git -C "$plugin_path" pull 2>/dev/null; then
-				success "Eklenti güncellendi: $plugin_name"
+				success "Plugin updated: $plugin_name"
 			else
-				error "Eklenti güncellenemedi: $plugin_name"
+				error "Could not update plugin: $plugin_name"
 				return 1
 			fi
 		fi
 		return 0
 	fi
 
-	info "Eklenti kuruluyor: $plugin_name"
+	info "Installing plugin: $plugin_name"
 	if git clone "$repo_url" "$plugin_path" 2>/dev/null; then
-		success "Eklenti kuruldu: $plugin_name"
+		success "Plugin installed: $plugin_name"
 	else
-		error "Eklenti kurulamadı: $plugin_name"
+		error "Could not install plugin: $plugin_name"
 		return 1
 	fi
 }
 
-# Kurulu eklentileri listele
+# List the installed plugins
 list_plugins() {
 		if [[ ! -d "$PLUGIN_DIR" ]] || ! compgen -G "${PLUGIN_DIR}/*" >/dev/null; then
-			warn "Kurulu eklenti yok"
+			warn "No plugins installed"
 			return 0
 		fi
 
-		info "Kurulu eklentiler:"
+		info "Installed plugins:"
 		for plugin in "$PLUGIN_DIR"/*; do
 			if [[ -d "$plugin" ]]; then
 				local plugin_name
@@ -812,8 +812,8 @@ list_plugins() {
 				local last_update=""
 
 			if [[ -d "$plugin/.git" ]]; then
-				last_update=$(git -C "$plugin" log -1 --format="%ar" 2>/dev/null || echo "bilinmiyor")
-				echo "  • $plugin_name (son güncelleme: $last_update)"
+				last_update=$(git -C "$plugin" log -1 --format="%ar" 2>/dev/null || echo "unknown")
+				echo "  • $plugin_name (last update: $last_update)"
 			else
 				echo "  • $plugin_name"
 			fi
@@ -821,9 +821,9 @@ list_plugins() {
 	done
 }
 
-# Tüm önerilen eklentileri kur
+# Install all recommended plugins
 install_all_plugins() {
-	info "Önerilen eklentiler kuruluyor..."
+	info "Installing the recommended plugins..."
 
 	local plugins=(
 		"tpm:https://github.com/tmux-plugins/tpm"
@@ -845,9 +845,9 @@ install_all_plugins() {
 	done
 
 	if [[ "$failed" -eq 0 ]]; then
-		success "Tüm eklentiler başarıyla kuruldu"
+		success "All plugins installed"
 	else
-		warn "$failed eklenti kurulamadı"
+		warn "$failed plugins could not be installed"
 	fi
 }
 
@@ -855,7 +855,6 @@ install_all_plugins() {
 # SPEED MODE (Command Shortcuts)
 #--------------------------------------
 
-# Hız modunu işle - hızlı komut çalıştırma için
 # Speed mode v2 — category-aware launcher with pin + recency.
 #
 # State files (under $FZF_DIR):
@@ -883,12 +882,12 @@ handle_speed_mode() {
 	vpn_count="$(find "$FZF_DIR" -maxdepth 1 -type f -name '_ssh*vpn*' 2>/dev/null | wc -l | tr -d '[:space:]')"
 
 	if [[ "$total" -eq 0 ]]; then
-		warn "Hiç speed komutu bulunamadı"
-		info "Örnek komutlar oluşturmak için: $SCRIPT_NAME speed init"
+		warn "No speed commands"
+		info "To create examples: $SCRIPT_NAME speed init"
 		return 0
 	fi
 
-	debug "Toplam: $total | SSH: $ssh_count | VPN: $vpn_count"
+	debug "Total: $total | SSH: $ssh_count | VPN: $vpn_count"
 
 	# Dump helpers to a temp file so they're callable from fzf --bind sub-shells.
 	local helpers
@@ -1030,18 +1029,18 @@ BODY
 				--bind "ctrl-e:execute(\${EDITOR:-nvim} '$FZF_DIR'/{1})+reload(bash -c \". '$helpers'; build_speed_list\")" \
 				--bind "ctrl-o:execute(yazi '$FZF_DIR')"
 	)" || {
-		info "İptal edildi"
+		info "Cancelled"
 		return 0
 	}
 
 	if [[ -z "$selection" ]]; then
-		info "İptal edildi"
+		info "Cancelled"
 		return 0
 	fi
 
 	local selected="${selection%%$'\t'*}"
 	[[ -z "$selected" ]] && {
-		info "İptal edildi"
+		info "Cancelled"
 		return 0
 	}
 
@@ -1055,27 +1054,27 @@ BODY
 
 	local script_path="${FZF_DIR}/${selected}"
 	if [[ -f "$script_path" ]]; then
-		success "Çalıştırılıyor: ${selected}"
+		success "Running: ${selected}"
 		[[ -x "$script_path" ]] || chmod +x "$script_path" 2>/dev/null || true
 		if "$script_path"; then
-			success "Komut tamamlandı"
+			success "Command finished"
 		else
-			error "Komut hatası"
+			error "Command failed"
 			return 1
 		fi
 	else
-		error "Script bulunamadı: ${selected}"
+		error "No such script: ${selected}"
 		return 1
 	fi
 }
 
-# Örnek speed komut dosyası oluştur
+# Create example speed commands
 create_sample_speed_commands() {
 	local sample_dir="$FZF_DIR"
 
-	info "Örnek speed komutları oluşturuluyor: $sample_dir"
+	info "Creating example speed commands: $sample_dir"
 
-	# SSH komutları
+	# SSH commands
 	cat >"${sample_dir}/_ssh.server1" <<'EOF'
 #!/usr/bin/env bash
 # SSH to server1
@@ -1088,7 +1087,7 @@ EOF
 ssh user@server2.example.com
 EOF
 
-	# Tmux komutları
+	# Tmux commands
 	cat >"${sample_dir}/_tmux.list" <<'EOF'
 #!/usr/bin/env bash
 # List all tmux sessions
@@ -1098,11 +1097,11 @@ EOF
 	cat >"${sample_dir}/_tmux.kill-all" <<'EOF'
 #!/usr/bin/env bash
 # Kill all tmux sessions
-read -p "Tüm tmux oturumlarını sonlandırmak istediğinize emin misiniz? (e/H): " -n 1 -r
+read -p "End all tmux sessions? (y/N): " -n 1 -r
 echo
-if [[ $REPLY =~ ^[Ee]$ ]]; then
+if [[ $REPLY =~ ^[Yy]$ ]]; then
     tmux kill-server
-    echo "Tüm oturumlar sonlandırıldı"
+    echo "All sessions ended"
 fi
 EOF
 
@@ -1112,7 +1111,7 @@ EOF
 tmux attach || tmux new-session
 EOF
 
-	# Git komutları
+	# Git commands
 	cat >"${sample_dir}/_git.status" <<'EOF'
 #!/usr/bin/env bash
 # Git status with color
@@ -1132,7 +1131,7 @@ current_branch=$(git branch --show-current)
 git push origin "$current_branch"
 EOF
 
-	# System komutları
+	# System commands
 	cat >"${sample_dir}/_system.update" <<'EOF'
 #!/usr/bin/env bash
 # System update (Arch Linux)
@@ -1153,7 +1152,7 @@ elif command -v pacman &>/dev/null; then
 fi
 EOF
 
-	# Docker komutları
+	# Docker commands
 	cat >"${sample_dir}/_docker.ps" <<'EOF'
 #!/usr/bin/env bash
 # List running containers
@@ -1166,22 +1165,22 @@ EOF
 docker system prune -af
 EOF
 
-	# Tüm dosyaları çalıştırılabilir yap
+	# Make all of them executable
 		chmod +x "${sample_dir}"/_* 2>/dev/null
 
-		success "Örnek komutlar oluşturuldu: $sample_dir"
+		success "Examples created: $sample_dir"
 		local sample_count=0
 		shopt -s nullglob
 		local -a sample_files=("${sample_dir}"/_*)
 		sample_count="${#sample_files[@]}"
 		shopt -u nullglob
-		info "Toplam ${sample_count} örnek komut"
+		info "${sample_count} example commands"
 	}
 
-# Speed komutlarını listele
+# List the speed commands
 list_speed_commands() {
 	if [[ ! -d "$FZF_DIR" ]]; then
-		warn "Speed komut dizini bulunamadı: $FZF_DIR"
+		warn "No speed directory: $FZF_DIR"
 		return 1
 	fi
 
@@ -1189,21 +1188,21 @@ list_speed_commands() {
 	total=$(find "$FZF_DIR" -maxdepth 1 -type f -name '_*' 2>/dev/null | wc -l)
 
 		if [[ "$total" -eq 0 ]]; then
-			warn "Hiç speed komutu bulunamadı"
-			info "Örnek komutlar oluşturmak için: $SCRIPT_NAME speed init"
+			warn "No speed commands"
+			info "To create examples: $SCRIPT_NAME speed init"
 			return 0
 		fi
 
-	info "Speed Komutları (Toplam: $total)"
+	info "Speed commands (total: $total)"
 	echo
 
-	# Kategorilere göre grupla
+	# Group by category
 	for category in ssh tmux git docker system; do
 		local count
 		count=$(find "$FZF_DIR" -maxdepth 1 -type f -name "_${category}*" 2>/dev/null | wc -l)
 
 		if [[ "$count" -gt 0 ]]; then
-				echo -e "${YELLOW}${category^^}:${NC} ($count komut)"
+				echo -e "${YELLOW}${category^^}:${NC} ($count commands)"
 				find "$FZF_DIR" -maxdepth 1 -type f -name "_${category}*" 2>/dev/null |
 					while read -r file; do
 						local name desc
@@ -1219,13 +1218,13 @@ list_speed_commands() {
 			fi
 		done
 
-		# Diğer komutlar
+		# The others
 		local other_count
 		other_count=$(find "$FZF_DIR" -maxdepth 1 -type f -name '_*' 2>/dev/null |
 			grep -vcE '_(ssh|tmux|git|docker|system)')
 
 	if [[ "$other_count" -gt 0 ]]; then
-		echo -e "${YELLOW}DİĞER:${NC} ($other_count komut)"
+		echo -e "${YELLOW}OTHER:${NC} ($other_count commands)"
 			find "$FZF_DIR" -maxdepth 1 -type f -name '_*' 2>/dev/null |
 				grep -v -E '_(ssh|tmux|git|docker|system)' |
 				while read -r file; do
@@ -1242,24 +1241,24 @@ list_speed_commands() {
 		fi
 	}
 
-# Speed komutu ekle
+# Add a speed command
 add_speed_command() {
 	local name="$1"
 	local command="$2"
 
 	if [[ -z "$name" ]] || [[ -z "$command" ]]; then
-		error "Kullanım: tm.sh speed add <isim> <komut>"
+		error "Usage: tm.sh speed add <name> <command>"
 		return 1
 	fi
 
 	local file="${FZF_DIR}/_${name}"
 
 	if [[ -f "$file" ]]; then
-		warn "Komut zaten var: $name"
-		read -p "Üzerine yazmak ister misiniz? (e/H): " -n 1 -r
+		warn "The command exists: $name"
+		read -p "Overwrite it? (y/N): " -n 1 -r
 		echo
-		if [[ ! $REPLY =~ ^[Ee]$ ]]; then
-			info "İptal edildi"
+		if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+			info "Cancelled"
 			return 0
 		fi
 	fi
@@ -1271,15 +1270,15 @@ $command
 EOF
 
 	chmod +x "$file"
-	success "Speed komutu eklendi: $name"
+	success "Speed command added: $name"
 }
 
-# Speed komutu sil
+# Delete a speed command
 remove_speed_command() {
 	local name="$1"
 
 	if [[ -z "$name" ]]; then
-		error "Kullanım: tm.sh speed remove <isim>"
+		error "Usage: tm.sh speed remove <name>"
 		return 1
 	fi
 
@@ -1287,28 +1286,28 @@ remove_speed_command() {
 	file=$(find "$FZF_DIR" -maxdepth 1 -type f -name "_${name}*" 2>/dev/null | head -1)
 
 	if [[ -z "$file" ]]; then
-		error "Komut bulunamadı: $name"
+		error "Command not found: $name"
 		return 1
 	fi
 
-		warn "Komut silinecek: ${file##*/}"
-		read -p "Emin misiniz? (e/H): " -n 1 -r
+		warn "About to delete: ${file##*/}"
+		read -p "Are you sure? (y/N): " -n 1 -r
 		echo
 
-	if [[ $REPLY =~ ^[Ee]$ ]]; then
+	if [[ $REPLY =~ ^[Yy]$ ]]; then
 		rm -f "$file"
-		success "Komut silindi: $name"
+		success "Command deleted: $name"
 	else
-		info "İptal edildi"
+		info "Cancelled"
 	fi
 }
 
-# Speed komutu düzenle
+# Edit a speed command
 edit_speed_command() {
 	local name="$1"
 
 	if [[ -z "$name" ]]; then
-		error "Kullanım: tm.sh speed edit <isim>"
+		error "Usage: tm.sh speed edit <name>"
 		return 1
 	fi
 
@@ -1316,22 +1315,22 @@ edit_speed_command() {
 	file=$(find "$FZF_DIR" -maxdepth 1 -type f -name "_${name}*" 2>/dev/null | head -1)
 
 	if [[ -z "$file" ]]; then
-		error "Komut bulunamadı: $name"
+		error "Command not found: $name"
 		return 1
 	fi
 
 	"${EDITOR:-vim}" "$file"
 }
 
-# Speed dizinini aç
+# Open the speed directory
 open_speed_dir() {
 	if [[ ! -d "$FZF_DIR" ]]; then
-		warn "Speed dizini bulunamadı, oluşturuluyor..."
+		warn "No speed directory, creating it..."
 		mkdir -p "$FZF_DIR"
 	fi
 
 	cd "$FZF_DIR" || return 1
-	info "Speed dizini: $FZF_DIR"
+	info "Speed directory: $FZF_DIR"
 
 	if [[ -n "$SHELL" ]]; then
 		"$SHELL"
@@ -1344,7 +1343,7 @@ open_speed_dir() {
 # CONFIGURATION BACKUP/RESTORE
 #--------------------------------------
 
-# Yapılandırmayı yedekle
+# Back up the configuration
 backup_config() {
 	local stamp
 	if ! printf -v stamp '%(%Y%m%d_%H%M%S)T' -1 2>/dev/null; then
@@ -1353,23 +1352,23 @@ backup_config() {
 
 	local backup_path="${HOME}/tmux_backup_${stamp}.tar.gz"
 
-	info "Tmux yapılandırması yedekleniyor..."
+	info "Backing up the tmux configuration..."
 
 	if tar czf "$backup_path" -C "$HOME" \
 		".config/tmux" \
 		".cache/tmux-manager" 2>/dev/null; then
-		success "Yedek oluşturuldu: $backup_path"
+		success "Backup created: $backup_path"
 
 		local size
 		size=$(du -h "$backup_path" | cut -f1)
-		info "Yedek boyutu: $size"
+		info "Backup size: $size"
 	else
-		error "Yedek oluşturulamadı"
+		error "Could not create the backup"
 		return 1
 	fi
 }
 
-# Yapılandırmayı geri yükle
+# Restore the configuration
 restore_config() {
 	local backup_path="${1:-}"
 
@@ -1400,8 +1399,8 @@ restore_config() {
 	fi
 
 	if [[ ! -f "$backup_path" ]]; then
-		error "Yedek dosyası bulunamadı: ${backup_path:-"(bulunamadı)"}"
-		info "Mevcut yedekler:"
+		error "No such backup: ${backup_path:-"(none found)"}"
+		info "Backups:"
 		local -a backups=()
 		mapfile -t backups < <(compgen -G "${HOME}/${BACKUP_GLOB}" || true)
 		for f in "${backups[@]}"; do
@@ -1410,21 +1409,21 @@ restore_config() {
 		return 1
 	fi
 
-	warn "Mevcut yapılandırma üzerine yazılacak!"
-	read -p "Devam etmek istiyor musunuz? (e/H): " -n 1 -r
+	warn "This overwrites the present configuration!"
+	read -p "Continue? (y/N): " -n 1 -r
 	echo
 
-	if [[ ! $REPLY =~ ^[Ee]$ ]]; then
-		info "İptal edildi"
+	if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+		info "Cancelled"
 		return 0
 	fi
 
-	info "Yapılandırma geri yükleniyor..."
+	info "Restoring the configuration..."
 
 	if tar xzf "$backup_path" -C "$HOME" 2>/dev/null; then
-		success "Yapılandırma geri yüklendi"
+		success "Configuration restored"
 	else
-		error "Yapılandırma geri yüklenemedi"
+		error "Could not restore the configuration"
 		return 1
 	fi
 }
@@ -1433,22 +1432,21 @@ restore_config() {
 # KENP SESSION MODE
 #--------------------------------------
 
-# anka, açılışta bu oturumu snapshot'tan geri yükleyecek mi? Yalnızca şu üç koşul
-# birden sağlanırsa "evet" döner ve bekleriz:
-#   1) @anka-restore-on-start açık (boş değer = anka varsayılanı 'on'),
-#   2) bir 'last' snapshot mevcut,
-#   3) snapshot bu oturumu içeriyor.
-# Aksi halde (restore kapalı / snapshot yok / oturum snapshot'ta yok) "hayır"
-# döner; böylece autorestore OFF senaryosunda HİÇ beklemeyiz, KENP'i kenp_session_mode
-# 4. adımda anında kendimiz kurarız.
+# Will anka restore this session from its snapshot at start? "Yes", and we wait,
+# only if all three hold:
+#   1) @anka-restore-on-start is on (empty = anka's default, 'on'),
+#   2) there is a 'last' snapshot,
+#   3) the snapshot contains this session.
+# Otherwise "no": with autorestore off we do NOT wait at all, and step 4 of
+# kenp_session_mode creates KENP at once.
 anka_restore_pending() {
 	local session_name="$1"
 
 	local ros
 	ros="$(tmux_cmd show-options -gqv @anka-restore-on-start 2>/dev/null || true)"
 	case "$ros" in
-	"" | on | 1 | true | yes) ;; # açık (boş = anka varsayılanı)
-	*) return 1 ;;               # kapalı → bekleme yok
+	"" | on | 1 | true | yes) ;; # on (empty = anka's default)
+	*) return 1 ;;               # off → no waiting
 	esac
 
 	local dir
@@ -1462,15 +1460,15 @@ anka_restore_pending() {
 	grep -Fq "\"name\": \"${session_name}\"" "$snap" 2>/dev/null
 }
 
-# KENP geliştirme oturumu (tek-sahip kurgu).
+# KENP development session, with exactly one owner.
 #
-# Eski hâl KENP'i doğrudan `new-session -d -s KENP` ile yaratıyordu; bu komut
-# server'ı başlatınca anka'nın restore-on-start'ı arka planda AYNI KENP'i kurmaya
-# başlıyor, ikisi çakışıp "duplicate session: KENP" hatası veriyor ve tm (dolayısıyla
-# kitty penceresi) kapanıyordu — tmux ise arkada yaşamaya devam ettiği için kullanıcı
-# 2. kez başlatmak zorunda kalıyordu. Çözüm: KENP'in tek sahibi belli olsun.
-#   - autorestore AÇIK + snapshot'ta KENP varsa → sahibi anka; biz sadece bekleyip bağlanırız.
-#   - autorestore KAPALI / snapshot yok / KENP yoksa → sahibi tm; beklemeden kendimiz kurarız.
+# KENP used to be created with `new-session -d -s KENP`. That command started the
+# server, anka's restore-on-start began to build the SAME KENP in the background, the
+# two collided with "duplicate session: KENP" and tm (and with it the kitty window)
+# closed, while tmux lived on behind it and had to be started a second time.
+# So KENP has one owner:
+#   - autorestore ON and KENP in the snapshot → anka; we only wait and attach.
+#   - autorestore OFF / no snapshot / no KENP in it → tm; we create it without waiting.
 kenp_session_mode() {
 	local session_name="${1:-$DEFAULT_SESSION}"
 
@@ -1478,24 +1476,24 @@ kenp_session_mode() {
 		return 1
 	fi
 
-	info "KENP oturumu başlatılıyor: $session_name"
+	info "Starting KENP session: $session_name"
 
-	# 1) Zaten varsa (server açık + anka restore etmiş ya da önceki çalışmadan) bağlan.
+	# 1) It exists (restored by anka, or from an earlier run): attach.
 	if has_session_exact "$session_name"; then
 		attach_or_switch "$session_name"
 		return $?
 	fi
 
-	# 2) Yoksa önce server'ı başlat. start-server idempotenttir: server kapalıysa onu
-	#    ayağa kaldırır ve böylece anka restore-on-start'ı tetikler. KENP'i burada
-	#    YARATMIYORUZ — autostart ile new-session yarışını baştan ortadan kaldırmak için.
+	# 2) Otherwise start the server first. start-server is idempotent: it brings up a
+	#    server that is down, which triggers anka's restore-on-start. KENP is NOT created
+	#    here, so that autostart and new-session cannot race.
 	tmux_cmd start-server 2>/dev/null || true
 
-	# 3) anka bu oturumu snapshot'tan getirecekse, gelmesini bekle (en fazla ~5 sn).
-	#    Bekleme yalnızca restore gerçekten beklenirken yapılır; OFF senaryosunda
-	#    anka_restore_pending "hayır" döndüğü için bu blok tümüyle atlanır (gecikme yok).
+	# 3) If anka is going to restore this session, wait for it (about 5 s at most).
+	#    With autorestore off anka_restore_pending says "no" and this block is
+	#    skipped, so there is no delay.
 	if anka_restore_pending "$session_name"; then
-		info "anka snapshot'tan '$session_name' geri yükleniyor, bekleniyor..."
+		info "Waiting for anka to restore '$session_name' from its snapshot..."
 		local waited=0
 		while ((waited < 50)); do
 			has_session_exact "$session_name" && break
@@ -1504,23 +1502,22 @@ kenp_session_mode() {
 		done
 	fi
 
-	# 4) Hâlâ yoksa (restore kapalı / snapshot'ta yok / zaman aşımı) kendimiz kuralım.
-	#    -A: anka tam bu an oturumu kurmuş olsa bile "duplicate session" hatası vermez;
-	#    var olana bağlanır, yoksa oluşturur. Çakışma artık imkânsız.
+	# 4) Still not there (restore off / not in the snapshot / timeout): create it.
+	#    -A: no "duplicate session" error even if anka creates it at this very moment;
+	#    it attaches to what exists and creates it otherwise.
 	if ! has_session_exact "$session_name"; then
 		if ! tmux_cmd new-session -A -d -s "$session_name" -n 'terminal' 2>/dev/null; then
-			error "'$session_name' oturumu oluşturulamadı"
+			error "Could not create session '$session_name'"
 			return 1
 		fi
-		success "'$session_name' oturumu hazır"
+		success "Session '$session_name' is ready"
 	fi
 
-	# 5) Bağlan.
-	# Savunma: buraya sadece "server az önce soğuktan kalktı / anka restore
-	# etti" yolundan gelinir (üstteki has_session_exact erken-dönüşü hariç).
-	# Taze restore edilmiş bir pane'de asla gönderilmemiş metin OLMAMALI;
-	# olduysa (kaynağı hâlâ tespit edilemedi — bkz. tm-stray-pane.log) önce
-	# adli kayıt için loglayıp sonra temizliyoruz, kullanıcı görmeden.
+	# 5) Attach.
+	# We only get here when the server has just started or anka has just restored
+	# (the early return above aside). A freshly restored pane must NOT hold text
+	# that was never sent; if it does (the source is still unknown, see
+	# tm-stray-pane.log) it is logged first and then cleared, before anyone sees it.
 	local stray_log="${XDG_CACHE_HOME:-$HOME/.cache}/tm-stray-pane.log"
 	local stray
 	stray="$(tmux_cmd capture-pane -p -t "$session_name" 2>/dev/null)"
@@ -1539,359 +1536,359 @@ kenp_session_mode() {
 # HELP FUNCTIONS
 #--------------------------------------
 
-# Oturum yardımı
+# Help: sessions
 show_session_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")Oturum Yönetimi$(echo -e "${NC}")
+$(echo -e "${GREEN}")Sessions$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME session <komut> [parametreler]
+Usage: $SCRIPT_NAME session <command> [arguments]
 
-Komutlar:
-    create <ad> [düzen]  Yeni oturum oluştur veya mevcut oturuma bağlan
-    list                 Tüm oturumları listele
-    kill <ad>            Oturumu sonlandır
-    attach <ad>          Oturuma bağlan
-    layout <ad> <no>     Belirtilen düzeni uygula (1-5)
-    term <tip> <ad> [düzen]  Yeni terminalde oturum aç (kitty/alacritty)
+Commands:
+    create <name> [layout]  Create a session, or attach to it if it exists
+    list                 List all sessions
+    kill <name>          End the session
+    attach <name>        Attach to the session
+    layout <name> <no>   Apply a layout (1-5)
+    term <type> <name> [layout]  Open the session in a new terminal (kitty/alacritty)
 
-Düzenler:
-    1: Tek panel
-    2: İki panel (dikey bölme, %80 üst)
-    3: Üç panel (L-şekilli düzen)
-    4: Dört panel (grid düzeni)
-    5: Beş panel (özel düzen)
+Layouts:
+    1: One pane
+    2: Two panes (vertical split, 80% top)
+    3: Three panes (L shape)
+    4: Four panes (grid)
+    5: Five panes (custom)
 
-Örnekler:
+Examples:
     $SCRIPT_NAME session create myproject 3
     $SCRIPT_NAME session list
     $SCRIPT_NAME session kill myproject
     $SCRIPT_NAME session term kitty dev 2
     $SCRIPT_NAME session term alacritty myproject 3
 
-Notlar:
-    • Parametre verilmezse, mevcut dizin adıyla oturum oluşturulur
-    • Git repo'dayken, repo adı oturum adı olarak kullanılır
-    • Oturum adları sadece harf, rakam, tire, nokta ve alt çizgi içerebilir
+Notes:
+    • Without a name the session is called after the current directory
+    • Inside a git repository the name of the repository is used
+    • Session names take letters, digits, dashes, dots and underscores only
 EOF
 }
 
-# Buffer yardımı
+# Help: buffers
 show_buffer_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")Buffer Yönetimi$(echo -e "${NC}")
+$(echo -e "${GREEN}")Buffers$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME buffer [komut]
+Usage: $SCRIPT_NAME buffer [command]
 
-Komutlar:
-    show    İnteraktif buffer tarayıcısı (varsayılan)
-    list    Buffer'ları listele
+Commands:
+    show    Interactive buffer browser (default)
+    list    List the buffers
 
-Kısayollar (buffer modunda):
-    ENTER:   Buffer'ı panoya kopyala
-    CTRL-D:  Buffer'ı sil
-    CTRL-J/K: Preview yukarı/aşağı
-    ESC:     Çık
+Keys (in buffer mode):
+    ENTER:   Copy the buffer to the clipboard
+    CTRL-D:  Delete the buffer
+    CTRL-J/K: Preview up/down
+    ESC:     Quit
 
-Not: Buffer modu sadece tmux oturumu içinde çalışır
+Note: buffer mode works inside a tmux session only
 EOF
 }
 
-# Pano yardımı
+# Help: clipboard
 show_clipboard_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")Pano Yönetimi$(echo -e "${NC}")
+$(echo -e "${GREEN}")Clipboard$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME clip
+Usage: $SCRIPT_NAME clip
 
-İnteraktif pano geçmişi tarayıcısı.
+Interactive browser of the clipboard history.
 
-Kısayollar:
-    ENTER:   Öğeyi panoya kopyala
-    CTRL-D:  Öğeyi sil
-    CTRL-J/K: Preview yukarı/aşağı
-    ESC:     Çık
+Keys:
+    ENTER:   Copy the entry to the clipboard
+    CTRL-D:  Delete the entry
+    CTRL-J/K: Preview up/down
+    ESC:     Quit
 
-Backend'ler:
-    • cliphist + wl-clipboard  (varsayılan, fzf arayüzü)
-    • clipse                  (alternatif, kendi TUI arayüzü)
+Backends:
+    • cliphist + wl-clipboard  (default, fzf interface)
+    • clipse                  (alternative, has its own TUI)
 
-Backend seçimi:
+Choosing a backend:
     TM_CLIPBOARD_BACKEND=cliphist $SCRIPT_NAME clip
     TM_CLIPBOARD_BACKEND=clipse   $SCRIPT_NAME clip
 
-Kurulum (Arch):
+Installation (Arch):
     yay -S cliphist wl-clipboard
 EOF
 }
 
-# Eklenti yardımı
+# Help: plugins
 show_plugin_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")Eklenti Yönetimi$(echo -e "${NC}")
+$(echo -e "${GREEN}")Plugins$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME plugin <komut> [parametreler]
+Usage: $SCRIPT_NAME plugin <command> [arguments]
 
-Komutlar:
-    install <ad> <url>  Eklenti kur
-    list                Kurulu eklentileri listele
-    all                 Tüm önerilen eklentileri kur
+Commands:
+    install <name> <url>  Install a plugin
+    list                List the installed plugins
+    all                 Install all recommended plugins
 
-Önerilen Eklentiler:
+Recommended plugins:
     • tpm              - Tmux Plugin Manager
-    • tmux-sensible    - Temel ayarlar
-    • tmux-resurrect   - Oturum kaydetme
-    • tmux-continuum   - Otomatik kaydetme
-    • tmux-yank        - Gelişmiş kopyalama
-    • tmux-copycat     - Regex arama
+    • tmux-sensible    - Basic settings
+    • tmux-resurrect   - Saving sessions
+    • tmux-continuum   - Saving automatically
+    • tmux-yank        - Better copying
+    • tmux-copycat     - Regex search
 
-Örnekler:
+Examples:
     $SCRIPT_NAME plugin all
     $SCRIPT_NAME plugin list
     $SCRIPT_NAME plugin install custom https://github.com/user/plugin
 
-Not: TPM kullanıyorsanız, eklentileri tmux.conf'da da tanımlamalısınız
+Note: with TPM the plugins have to be named in tmux.conf as well
 EOF
 }
 
-# Hız modu yardımı
+# Help: speed mode
 show_speed_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")Komut Hızlandırma (Speed Mode)$(echo -e "${NC}")
+$(echo -e "${GREEN}")Quick commands (speed mode)$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME speed [komut] [parametreler]
+Usage: $SCRIPT_NAME speed [command] [arguments]
 
-Komutlar:
-    show              İnteraktif komut seçici (varsayılan)
-    list              Tüm speed komutlarını listele
-    init              Örnek speed komutları oluştur
-    add <isim> <cmd>  Yeni speed komutu ekle
-    remove <isim>     Speed komutunu sil
-    edit <isim>       Speed komutunu düzenle
-    dir               Speed dizinini aç
+Commands:
+    show              Interactive command picker (default)
+    list              List all speed commands
+    init              Create example speed commands
+    add <name> <cmd>  Add a speed command
+    remove <name>     Delete a speed command
+    edit <name>       Edit a speed command
+    dir               Open the speed directory
 
-Speed Komut Formatı:
-    Dosya adı: _komut veya _komut,açıklama (örn: _ssh_agu_hpc,--.create.new.window)
-    Konum: ~/.config/tmux/fzf/
-    İçerik: Çalıştırılabilir bash scripti
+Format of a speed command:
+    File name: _command or _command,description (e.g. _ssh_agu_hpc,--.create.new.window)
+    Place: ~/.config/tmux/fzf/
+    Content: an executable bash script
 
-Özellikler:
-    • Sık kullanılan komutlar ⭐ ile işaretlenir
-    • Kullanım geçmişi otomatik kaydedilir
-    • Kategorilere göre gruplandırma
-    • Hızlı arama ve filtreleme
+Features:
+    • Pinned commands are marked with ⭐
+    • Usage is recorded automatically
+    • Grouped by category
+    • Quick search and filtering
 
-Kategoriler:
-    _ssh.*      SSH bağlantıları
-    _tmux.*     Tmux komutları
-    _git.*      Git işlemleri
-    _docker.*   Docker komutları
-    _system.*   Sistem komutları
+Categories:
+    _ssh.*      SSH connections
+    _tmux.*     Tmux commands
+    _git.*      Git operations
+    _docker.*   Docker commands
+    _system.*   System commands
 
-Örnekler:
-	# İnteraktif mod
+Examples:
+	# Interactive mode
     $SCRIPT_NAME speed
     
-	# Komutları listele
+	# List the commands
     $SCRIPT_NAME speed list
     
-	# Örnek komutlar oluştur
+	# Create example commands
     $SCRIPT_NAME speed init
     
-	# Yeni komut ekle
+	# Add a command
     $SCRIPT_NAME speed add git.status "git status"
     
-	# Komut düzenle
+	# Edit a command
     $SCRIPT_NAME speed edit ssh.server1
     
-	# Komut sil
+	# Delete a command
     $SCRIPT_NAME speed remove git.status
     
-	# Speed dizinini aç
+	# Open the speed directory
     $SCRIPT_NAME speed dir
 
-Manuel Komut Oluşturma:
-    1. Dosya oluştur:
-       ~/.config/tmux/fzf/_kategori.isim
+Creating a command by hand:
+    1. Create the file:
+       ~/.config/tmux/fzf/_category.name
     
-    2. İçeriğini yaz:
+    2. Write its content:
        #!/usr/bin/env bash
-       # Komut açıklaması
-       komutunuz buraya
+       # What the command does
+       your command here
     
-    3. Çalıştırılabilir yap:
-       chmod +x ~/.config/tmux/fzf/_kategori.isim
+    3. Make it executable:
+       chmod +x ~/.config/tmux/fzf/_category.name
 
-Kısayollar (speed modunda):
-    ENTER:    Komutu çalıştır
-    ESC:      Çık
+Keys (in speed mode):
+    ENTER:    Run the command
+    ESC:      Quit
 
-İpuçları:
-    • Komut adları kısa ve açıklayıcı olmalı
-    • Kategorileri tutarlı kullanın
-    • Tehlikeli komutlar için onay ekleyin
-    • Sık kullanılan komutlar otomatik öne çıkar
-    • Cache dosyası: ~/.config/tmux/fzf/.fzf_cache (fspeed ile uyumlu)
+Hints:
+    • Keep command names short and clear
+    • Use the categories consistently
+    • Add a confirmation to dangerous commands
+    • Commands you use often move up by themselves
+    • Cache file: ~/.config/tmux/fzf/.fzf_cache (compatible with fspeed)
 
-Not: Speed modu ~/.config/tmux/fzf/ dizinindeki _* dosyalarını kullanır
+Note: speed mode uses the _* files in ~/.config/tmux/fzf/
 EOF
 }
 
-# Yapılandırma yardımı
+# Help: configuration
 show_backup_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")Yapılandırma Yönetimi$(echo -e "${NC}")
+$(echo -e "${GREEN}")Configuration$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME config <komut>
+Usage: $SCRIPT_NAME config <command>
 
-Komutlar:
-    backup   Tmux yapılandırmasını yedekle
-    restore  Yapılandırmayı geri yükle
+Commands:
+    backup   Back up the tmux configuration
+    restore  Restore the configuration
 
-Yedeklenen Dizinler:
+Directories in the backup:
     • ~/.config/tmux
     • ~/.cache/tmux-manager
 
-Yedek Dosyası:
+Backup file:
     ~/tmux_backup_YYYYMMDD_HHMMSS.tar.gz
 
-Örnekler:
+Examples:
     $SCRIPT_NAME config backup
     $SCRIPT_NAME config restore
 
-Not: Geri yükleme işlemi mevcut yapılandırmanın üzerine yazar
+Note: restoring overwrites the present configuration
 EOF
 }
 
-# KENP yardımı
+# Help: KENP
 show_kenp_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")KENP Geliştirme Oturumu$(echo -e "${NC}")
+$(echo -e "${GREEN}")KENP development session$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME kenp [oturum_adı]
+Usage: $SCRIPT_NAME kenp [session_name]
 
-Basit ve hızlı tmux oturumu oluşturur.
+Creates a simple tmux session quickly.
 
-Pencere:
-    terminal - Tek basit terminal penceresi
+Window:
+    terminal - One plain terminal window
 
-Özellikler:
-    • Minimalist yaklaşım - tek pencere
-    • Anında kullanıma hazır
-    • Layout'ları manuel oluşturabilirsiniz
-    • Hızlı başlangıç
+Features:
+    • Minimal - one window
+    • Ready at once
+    • Layouts can be added by hand
+    • Quick start
 
-Layout Oluşturma:
-    $SCRIPT_NAME s layout KENP 3    # Layout 3 uygula
-    $SCRIPT_NAME s layout KENP 4    # Layout 4 uygula
+Adding a layout:
+    $SCRIPT_NAME s layout KENP 3    # Apply layout 3
+    $SCRIPT_NAME s layout KENP 4    # Apply layout 4
 
-Örnekler:
-    $SCRIPT_NAME kenp          # 'KENP' adıyla oturum
-    $SCRIPT_NAME kenp dev      # 'dev' adıyla oturum
-    $SCRIPT_NAME               # KENP oturumu (varsayılan)
+Examples:
+    $SCRIPT_NAME kenp          # Session named 'KENP'
+    $SCRIPT_NAME kenp dev      # Session named 'dev'
+    $SCRIPT_NAME               # KENP session (default)
 
-Not: Parametre verilmezse 'KENP' adıyla oturum oluşturulur
+Note: without an argument the session is named 'KENP'
 EOF
 }
 
-# TMX yardımı (legacy uyumluluk)
+# Help: TMX (legacy)
 show_tmx_help() {
 	cat <<EOF
-$(echo -e "${GREEN}")TMX Modu (Legacy Uyumluluk)$(echo -e "${NC}")
+$(echo -e "${GREEN}")TMX mode (legacy)$(echo -e "${NC}")
 
-Kullanım: $SCRIPT_NAME tmx [seçenek] [parametreler]
+Usage: $SCRIPT_NAME tmx [option] [arguments]
 
-Seçenekler:
-    -h, --help              Bu yardımı göster
-    -l, --list              Oturumları listele
-    -k, --kill <ad>         Oturumu sonlandır
-    -n, --new <ad>          Yeni oturum oluştur
-    -a, --attach <ad>       Oturuma bağlan
-    -d, --detach            Oturumdan ayrıl
-    -t, --terminal <tip> <ad> [düzen]  Terminalde oturum aç
-    --layout <no>           Düzen uygula (1-5)
+Options:
+    -h, --help              Show this help
+    -l, --list              List the sessions
+    -k, --kill <name>       End the session
+    -n, --new <name>        Create a session
+    -a, --attach <name>     Attach to the session
+    -d, --detach            Detach from the session
+    -t, --terminal <type> <name> [layout]  Open the session in a terminal
+    --layout <no>           Apply a layout (1-5)
 
-Örnekler:
+Examples:
     $SCRIPT_NAME tmx -l
     $SCRIPT_NAME tmx -n myproject
     $SCRIPT_NAME tmx -t kitty dev 3
     $SCRIPT_NAME tmx --layout 2
 
-Not: Yeni projeler için 'session' modunu kullanın
+Note: use the 'session' mode for new projects
 EOF
 }
 
-# Ana yardım
+# Main help
 show_help() {
 	cat <<EOF
 $(echo -e "${CYAN}")╔════════════════════════════════════════════════════════════════╗
-║         tm.sh v${VERSION} - Tmux Yönetim Aracı               ║
+║         tm.sh v${VERSION} - Tmux manager                            ║
 ╚════════════════════════════════════════════════════════════════╝$(echo -e "${NC}")
 
-$(echo -e "${GREEN}")Kullanım:$(echo -e "${NC}") $SCRIPT_NAME <modül> [komut] [parametreler]
+$(echo -e "${GREEN}")Usage:$(echo -e "${NC}") $SCRIPT_NAME <module> [command] [arguments]
 
-$(echo -e "${GREEN}")Modüller:$(echo -e "${NC}")
-    $(echo -e "${YELLOW}")session$(echo -e "${NC}")    Oturum ve düzen yönetimi
-    $(echo -e "${YELLOW}")buffer$(echo -e "${NC}")     Buffer yönetimi ve navigasyon
-    $(echo -e "${YELLOW}")clip$(echo -e "${NC}")       Pano geçmişi ve yönetimi
-    $(echo -e "${YELLOW}")plugin$(echo -e "${NC}")     Eklenti kurulumu ve yönetimi
-    $(echo -e "${YELLOW}")speed$(echo -e "${NC}")      Komut hızlandırma ve favoriler
-    $(echo -e "${YELLOW}")config$(echo -e "${NC}")     Yapılandırma yedekleme ve geri yükleme
-    $(echo -e "${YELLOW}")kenp$(echo -e "${NC}")       KENP geliştirme oturumu başlat
-    $(echo -e "${YELLOW}")tmx$(echo -e "${NC}")        Legacy tmux komutları (eski uyumluluk)
-    $(echo -e "${YELLOW}")help$(echo -e "${NC}")       Yardım mesajlarını göster
+$(echo -e "${GREEN}")Modules:$(echo -e "${NC}")
+    $(echo -e "${YELLOW}")session$(echo -e "${NC}")    Sessions and layouts
+    $(echo -e "${YELLOW}")buffer$(echo -e "${NC}")     Buffers
+    $(echo -e "${YELLOW}")clip$(echo -e "${NC}")       Clipboard history
+    $(echo -e "${YELLOW}")plugin$(echo -e "${NC}")     Installing and managing plugins
+    $(echo -e "${YELLOW}")speed$(echo -e "${NC}")      Quick commands and favourites
+    $(echo -e "${YELLOW}")config$(echo -e "${NC}")     Back up and restore the configuration
+    $(echo -e "${YELLOW}")kenp$(echo -e "${NC}")       Start the KENP development session
+    $(echo -e "${YELLOW}")tmx$(echo -e "${NC}")        Legacy tmux commands
+    $(echo -e "${YELLOW}")help$(echo -e "${NC}")       Show help
 
-$(echo -e "${GREEN}")Hızlı Başlangıç:$(echo -e "${NC}")
-    $SCRIPT_NAME                           # KENP oturumu (varsayılan)
-    $SCRIPT_NAME session create proje 3    # 3 nolu düzenle oturum
-    $SCRIPT_NAME buffer                    # Buffer tarayıcı
-    $SCRIPT_NAME clip                      # Pano geçmişi
-    $SCRIPT_NAME plugin all                # Tüm eklentileri kur
-    $SCRIPT_NAME speed                     # Hızlı komut çalıştırıcı
+$(echo -e "${GREEN}")Quick start:$(echo -e "${NC}")
+    $SCRIPT_NAME                           # KENP session (default)
+    $SCRIPT_NAME session create project 3  # Session with layout 3
+    $SCRIPT_NAME buffer                    # Buffer browser
+    $SCRIPT_NAME clip                      # Clipboard history
+    $SCRIPT_NAME plugin all                # Install all plugins
+    $SCRIPT_NAME speed                     # Quick command runner
 
-$(echo -e "${GREEN}")Örnekler:$(echo -e "${NC}")
-	# Oturum yönetimi
-    $SCRIPT_NAME s create myproject        # Oturum oluştur
-    $SCRIPT_NAME s list                    # Oturumları listele
-    $SCRIPT_NAME s kill myproject          # Oturumu sonlandır
+$(echo -e "${GREEN}")Examples:$(echo -e "${NC}")
+	# Sessions
+    $SCRIPT_NAME s create myproject        # Create a session
+    $SCRIPT_NAME s list                    # List the sessions
+    $SCRIPT_NAME s kill myproject          # End a session
     
-	# Düzen kullanımı
-    $SCRIPT_NAME s create dev 3            # 3 nolu düzenle oturum
-    $SCRIPT_NAME s layout dev 4            # Mevcut oturuma düzen 4 uygula
+	# Layouts
+    $SCRIPT_NAME s create dev 3            # Session with layout 3
+    $SCRIPT_NAME s layout dev 4            # Apply layout 4 to an existing session
     
-	# Terminal entegrasyonu
-    $SCRIPT_NAME s term kitty dev 2        # Kitty'de 2 nolu düzenle oturum
+	# Terminals
+    $SCRIPT_NAME s term kitty dev 2        # Session with layout 2 in kitty
     
-	# Speed komutları
-    $SCRIPT_NAME speed                     # İnteraktif hızlı komutlar
-    $SCRIPT_NAME speed init                # Örnek komutlar oluştur
-    $SCRIPT_NAME speed list                # Tüm komutları listele
+	# Speed commands
+    $SCRIPT_NAME speed                     # Interactive quick commands
+    $SCRIPT_NAME speed init                # Create example commands
+    $SCRIPT_NAME speed list                # List all commands
 
-$(echo -e "${GREEN}")Detaylı Yardım:$(echo -e "${NC}")
-    $SCRIPT_NAME help <modül>              # Modül-spesifik yardım
+$(echo -e "${GREEN}")More help:$(echo -e "${NC}")
+    $SCRIPT_NAME help <module>             # Help on one module
 
-$(echo -e "${GREEN}")Ortam Değişkenleri:$(echo -e "${NC}")
-    DEBUG=1                                    # Debug modunu etkinleştir
-    EDITOR=vim                                 # Varsayılan editör
+$(echo -e "${GREEN}")Environment:$(echo -e "${NC}")
+    DEBUG=1                                    # Turn on debug output
+    EDITOR=vim                                 # Default editor
 
-$(echo -e "${GREEN}")Gereksinimler:$(echo -e "${NC}")
-    $(echo -e "${CYAN}")Temel:$(echo -e "${NC}") tmux, bash, fzf
-    $(echo -e "${CYAN}")İsteğe Bağlı:$(echo -e "${NC}") git, cliphist, wl-clipboard, kitty/alacritty
+$(echo -e "${GREEN}")Requirements:$(echo -e "${NC}")
+    $(echo -e "${CYAN}")Basic:$(echo -e "${NC}") tmux, bash, fzf
+    $(echo -e "${CYAN}")Optional:$(echo -e "${NC}") git, cliphist, wl-clipboard, kitty/alacritty
 
-$(echo -e "${GREEN}")Yapılandırma:$(echo -e "${NC}")
-    $(echo -e "${CYAN}")Ana Dizin:$(echo -e "${NC}")       ~/.config/tmux
-    $(echo -e "${CYAN}")Eklentiler:$(echo -e "${NC}")      ~/.config/tmux/plugins
-    $(echo -e "${CYAN}")Önbellek:$(echo -e "${NC}")        ~/.cache/tmux-manager
-    $(echo -e "${CYAN}")Komutlar:$(echo -e "${NC}")        ~/.config/tmux/fzf/_*
+$(echo -e "${GREEN}")Configuration:$(echo -e "${NC}")
+    $(echo -e "${CYAN}")Main directory:$(echo -e "${NC}")  ~/.config/tmux
+    $(echo -e "${CYAN}")Plugins:$(echo -e "${NC}")         ~/.config/tmux/plugins
+    $(echo -e "${CYAN}")Cache:$(echo -e "${NC}")           ~/.cache/tmux-manager
+    $(echo -e "${CYAN}")Commands:$(echo -e "${NC}")        ~/.config/tmux/fzf/_*
 
-$(echo -e "${GREEN}")Yazar:$(echo -e "${NC}") Kenan Pelit
-$(echo -e "${GREEN}")Lisans:$(echo -e "${NC}") MIT
-$(echo -e "${GREEN}")Sürüm:$(echo -e "${NC}") ${VERSION}
+$(echo -e "${GREEN}")Author:$(echo -e "${NC}") Kenan Pelit
+$(echo -e "${GREEN}")License:$(echo -e "${NC}") MIT
+$(echo -e "${GREEN}")Version:$(echo -e "${NC}") ${VERSION}
 
-	Daha fazla bilgi: $SCRIPT_NAME help <modül>
+	More: $SCRIPT_NAME help <module>
 EOF
 }
 
-# Yardım komutlarını işle
+# Help commands
 process_help_commands() {
 	local module="${1:-}"
 
@@ -1930,7 +1927,7 @@ process_help_commands() {
 # COMMAND PROCESSORS
 #--------------------------------------
 
-# Oturum komutlarını işle
+# Session commands
 process_session_commands() {
 	local command="${1:-}"
 	shift 2>/dev/null || true
@@ -1946,48 +1943,48 @@ process_session_commands() {
 		;;
 	"kill" | "k")
 		if [[ -z "${1:-}" ]]; then
-			error "Oturum adı belirtilmedi"
+			error "No session name given"
 			return 1
 		fi
 		kill_session "$1"
 		;;
 	"attach" | "a")
 		if [[ -z "${1:-}" ]]; then
-			error "Oturum adı belirtilmedi"
+			error "No session name given"
 			return 1
 		fi
 		if has_session_exact "$1"; then
 			attach_or_switch "$1"
 		else
-			error "Oturum '$1' bulunamadı"
+			error "No session named '$1'"
 			return 1
 		fi
 		;;
 	"layout" | "lo")
 		if [[ -z "${1:-}" ]] || [[ -z "${2:-}" ]]; then
-			error "Oturum adı ve düzen numarası gerekli"
+			error "A session name and a layout number are needed"
 			return 1
 		fi
 		create_layout "$1" "$2"
 		;;
 	"term" | "t")
 		if [[ -z "${1:-}" ]] || [[ -z "${2:-}" ]]; then
-			error "Terminal türü ve oturum adı gerekli"
-			info "Desteklenen terminaller: kitty, alacritty"
+			error "A terminal type and a session name are needed"
+			info "Supported terminals: kitty, alacritty"
 			return 1
 		fi
 		local layout="${3:-1}"
 		open_session_in_terminal "$1" "$2" "$layout"
 		;;
 	*)
-		error "Bilinmeyen oturum komutu: $command"
+		error "Unknown session command: $command"
 		show_session_help
 		return 1
 		;;
 	esac
 }
 
-# Buffer komutlarını işle
+# Buffer commands
 process_buffer_commands() {
 	local command="${1:-show}"
 	shift 2>/dev/null || true
@@ -2003,14 +2000,14 @@ process_buffer_commands() {
 		handle_buffer_mode
 		;;
 	*)
-		error "Bilinmeyen buffer komutu: $command"
+		error "Unknown buffer command: $command"
 		show_buffer_help
 		return 1
 		;;
 	esac
 }
 
-# Pano komutlarını işle
+# Clipboard commands
 process_clipboard_commands() {
 	local command="${1:-show}"
 	shift 2>/dev/null || true
@@ -2020,14 +2017,14 @@ process_clipboard_commands() {
 		handle_clipboard_mode
 		;;
 	*)
-		error "Bilinmeyen pano komutu: $command"
+		error "Unknown clipboard command: $command"
 		show_clipboard_help
 		return 1
 		;;
 	esac
 }
 
-# Eklenti komutlarını işle
+# Plugin commands
 process_plugin_commands() {
 	local command="${1:-}"
 	shift 2>/dev/null || true
@@ -2035,7 +2032,7 @@ process_plugin_commands() {
 	case "$command" in
 	"install" | "i")
 		if [[ -z "${1:-}" ]] || [[ -z "${2:-}" ]]; then
-			error "Eklenti adı ve repository gerekli"
+			error "A plugin name and a repository are needed"
 			show_plugin_help
 			return 1
 		fi
@@ -2048,14 +2045,14 @@ process_plugin_commands() {
 		install_all_plugins
 		;;
 	*)
-		error "Bilinmeyen eklenti komutu: $command"
+		error "Unknown plugin command: $command"
 		show_plugin_help
 		return 1
 		;;
 	esac
 }
 
-# Hız komutlarını işle
+# Speed commands
 process_speed_commands() {
 	local command="${1:-show}"
 	shift 2>/dev/null || true
@@ -2072,21 +2069,21 @@ process_speed_commands() {
 		;;
 	"add" | "a")
 		if [[ -z "${1:-}" ]] || [[ -z "${2:-}" ]]; then
-			error "Kullanım: speed add <isim> <komut>"
+			error "Usage: speed add <name> <command>"
 			return 1
 		fi
 		add_speed_command "$1" "$2"
 		;;
 	"remove" | "rm" | "r")
 		if [[ -z "${1:-}" ]]; then
-			error "Kullanım: speed remove <isim>"
+			error "Usage: speed remove <name>"
 			return 1
 		fi
 		remove_speed_command "$1"
 		;;
 	"edit" | "e")
 		if [[ -z "${1:-}" ]]; then
-			error "Kullanım: speed edit <isim>"
+			error "Usage: speed edit <name>"
 			return 1
 		fi
 		edit_speed_command "$1"
@@ -2095,14 +2092,14 @@ process_speed_commands() {
 		open_speed_dir
 		;;
 	*)
-		error "Bilinmeyen hız komutu: $command"
+		error "Unknown speed command: $command"
 		show_speed_help
 		return 1
 		;;
 	esac
 }
 
-# Yapılandırma komutlarını işle
+# Configuration commands
 process_config_commands() {
 	local command="${1:-}"
 	shift 2>/dev/null || true
@@ -2115,14 +2112,14 @@ process_config_commands() {
 		restore_config
 		;;
 	*)
-		error "Bilinmeyen config komutu: $command"
+		error "Unknown config command: $command"
 		show_backup_help
 		return 1
 		;;
 	esac
 }
 
-# TMX komutlarını işle (legacy uyumluluk)
+# TMX commands (legacy)
 process_tmx_commands() {
 	local command="${1:-}"
 	shift 2>/dev/null || true
@@ -2136,21 +2133,21 @@ process_tmx_commands() {
 		;;
 	"-k" | "--kill" | "kill")
 		if [[ -z "${1:-}" ]]; then
-			error "Oturum adı belirtilmedi"
+			error "No session name given"
 			return 1
 		fi
 		kill_session "$1"
 		;;
 	"-n" | "--new" | "new")
 		if [[ -z "${1:-}" ]]; then
-			error "Oturum adı belirtilmedi"
+			error "No session name given"
 			return 1
 		fi
 		create_session "$1"
 		;;
 	"-t" | "--terminal" | "term")
 		if [[ -z "${1:-}" ]] || [[ -z "${2:-}" ]]; then
-			error "Terminal türü ve oturum adı belirtilmelidir"
+			error "A terminal type and a session name are needed"
 			return 1
 		fi
 		local layout="${3:-1}"
@@ -2161,24 +2158,24 @@ process_tmx_commands() {
 		;;
 	"-a" | "--attach" | "attach")
 		if [[ -z "${1:-}" ]]; then
-			error "Oturum adı belirtilmedi"
+			error "No session name given"
 			return 1
 		fi
 		if has_session_exact "$1"; then
 			attach_or_switch "$1"
 		else
-			error "Oturum '$1' bulunamadı"
+			error "No session named '$1'"
 			return 1
 		fi
 		;;
 	"--layout" | "layout")
 		if [[ -z "${1:-}" ]]; then
-			error "Düzen numarası belirtilmelidir"
+			error "A layout number is needed"
 			return 1
 		fi
 
 		if ! is_in_tmux; then
-			error "Tmux oturumunda değilsiniz"
+			error "Not inside a tmux session"
 			return 1
 		fi
 
@@ -2190,7 +2187,7 @@ process_tmx_commands() {
 			create_session "$session_name"
 			;;
 	*)
-		# Oturum adı olarak yorumla
+		# Taken as a session name
 		create_session "$command"
 		;;
 	esac
@@ -2204,10 +2201,10 @@ main() {
 	local module="${1:-}"
 	shift 2>/dev/null || true
 
-	# Tmux sürüm kontrolü (sadece bir kere)
+	# Check the tmux version (once)
 	check_tmux_version
 
-	# Hiçbir parametre verilmezse KENP oturumu başlat
+	# Without arguments: the KENP session
 	if [[ -z "$module" ]]; then
 		kenp_session_mode
 		return $?
@@ -2245,17 +2242,16 @@ main() {
 		echo "tm.sh v${VERSION}"
 		;;
 	*)
-		# Varsayılan davranış - oturum adı olarak yorumla
+		# Anything else is taken as a session name
 		if validate_session_name "$module"; then
 			create_session "$module"
 		else
-			error "Bilinmeyen komut veya geçersiz oturum adı: $module"
-				info "Yardım için: $SCRIPT_NAME help"
+			error "Unknown command or invalid session name: $module"
+				info "Help: $SCRIPT_NAME help"
 				return 1
 			fi
 		;;
 	esac
 }
 
-# Ana fonksiyonu tüm parametrelerle çalıştır
 main "$@"
