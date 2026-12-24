@@ -6,7 +6,7 @@ _skt_hosts() {
   local -a hosts
   compset -P '*@' # user@
   hosts=(${(f)"$(skt --hosts 2>/dev/null)"})
-  _describe -t hosts 'sunucu' hosts
+  _describe -t hosts 'server' hosts
 }
 
 _skt() {
@@ -14,18 +14,18 @@ _skt() {
   local -a sessions
 
   _arguments -C -s \
-    '(-l -N -t)-s[oradaki oturumlardan seç]' \
-    '(-s -N -t)-l[oradaki oturumları göster]' \
-    "-b[ortak tmux/byobu'ya bağlan]" \
-    '-J+[önce bu geçide]:geçit:_skt_hosts' \
-    '-p+[ssh portu]:port: ' \
-    '*-L+[buradaki port → sunucudaki]:8787, cn04\:8787 ya da 8787\:cn04\:49171: ' \
-    '*-D+[SOCKS vekili]:port (4999): ' \
-    '*-R+[sunucudaki port → buradaki]:8080\:80: ' \
-    '-N[oturum açma, yalnız tünel]' \
-    '-m+[tünele açıklama]:açıklama: ' \
-    '-t[tüneller: açık olanlar ve önce açtıkların]' \
-    '(- *)-h[yardım]' \
+    '(-l -N -t)-s[pick one of the sessions there]' \
+    '(-s -N -t)-l[list the sessions there]' \
+    '-b[the shared tmux/byobu]' \
+    '-J+[through this host first]:jump host:_skt_hosts' \
+    '-p+[ssh port]:port: ' \
+    '*-L+[port here → on the server]:8787, cn04\:8787 or 8787\:cn04\:49171: ' \
+    '*-D+[SOCKS proxy]:port (4999): ' \
+    '*-R+[port on the server → here]:8080\:80: ' \
+    '-N[no session, only the tunnel]' \
+    '-m+[describe the tunnel]:description: ' \
+    '-t[tunnels: open and used before]' \
+    '(- *)-h[help]' \
     '1: :->host' \
     '2: :->session' && return 0
 
@@ -33,7 +33,7 @@ _skt() {
     host) _skt_hosts ;;
     session)
       sessions=(${(f)"$(skt --sessions "$line[1]" 2>/dev/null)"})
-      _describe -t sessions 'oturum' sessions ;;
+      _describe -t sessions 'session' sessions ;;
   esac
 }
 

@@ -39,16 +39,17 @@ THEME=(
 say() { printf '  %s\n' "$*"; }
 die() { printf '  %s✖%s %s\n' "$RED" "$N" "$*" >&2; exit 1; }
 
-ago() { # seconds -> "5 dk önce"
+ago() { # seconds -> "5 min ago"
 	local s=$1
-	if ((s < 60)); then echo "az önce"; else echo "$(span "$s") önce"; fi
+	if ((s < 60)); then echo "just now"; else echo "$(span "$s") ago"; fi
 }
-span() { # seconds -> "1 sa 20 dk"
+span() { # seconds -> "1 h 20 min"
 	local s=$1
-	if ((s < 60)); then echo "$s sn"
-	elif ((s < 3600)); then echo "$((s / 60)) dk"
-	elif ((s < 86400)); then echo "$((s / 3600)) sa$( ((s % 3600 < 60)) || echo " $((s % 3600 / 60)) dk")"
-	else echo "$((s / 86400)) gün"; fi
+	if ((s < 60)); then echo "$s s"
+	elif ((s < 3600)); then echo "$((s / 60)) min"
+	elif ((s < 86400)); then echo "$((s / 3600)) h$( ((s % 3600 < 60)) || echo " $((s % 3600 / 60)) min")"
+	elif ((s < 172800)); then echo "1 day"
+	else echo "$((s / 86400)) days"; fi
 }
 
 # ── What we know about the servers ───────────────────────────────────────────
@@ -77,16 +78,16 @@ remember() {
 	printf '%s %s %s%s\n' "$EPOCHSECONDS" "$1" "$2" "${3:+ $3}" >>"$RECENT"
 	if (($(wc -l <"$RECENT") > 1000)); then tail -n 500 "$RECENT" >"$RECENT.new" && mv -f "$RECENT.new" "$RECENT"; fi
 }
-check_host() { [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9._@:-]*$ ]] || die "sunucu adı olmaz: $1"; }
-check_session() { [[ $1 =~ ^[[:alnum:]_][[:alnum:]_-]*$ ]] || die "oturum adında yalnız harf, rakam, - ve _ olabilir: $1"; }
+check_host() { [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9._@:-]*$ ]] || die "not a server name: $1"; }
+check_session() { [[ $1 =~ ^[[:alnum:]_][[:alnum:]_-]*$ ]] || die "a session name takes letters, digits, - and _ only: $1"; }
 
 # ── ssh options ──────────────────────────────────────────────────────────────
 option() { # letter, value
 	case $1 in
-	-J) [[ $2 =~ ^[A-Za-z0-9_][A-Za-z0-9._@:,-]*$ ]] || die "geçit adı olmaz: $2"; WAY+=(-J "$2") ;;
-	-p) [[ $2 =~ ^[0-9]+$ ]] || die "port sayı olmalı: $2"; WAY+=(-p "$2") ;;
+	-J) [[ $2 =~ ^[A-Za-z0-9_][A-Za-z0-9._@:,-]*$ ]] || die "not a jump host: $2"; WAY+=(-J "$2") ;;
+	-p) [[ $2 =~ ^[0-9]+$ ]] || die "the port must be a number: $2"; WAY+=(-p "$2") ;;
 	-v) WAY+=(-v) ;;
-	-D) [[ $2 =~ ^([A-Za-z0-9.*-]+:)?[0-9]+$ ]] || die "-D bir port ister: $2"; FWD+=(-D "$2") ;;
+	-D) [[ $2 =~ ^([A-Za-z0-9.*-]+:)?[0-9]+$ ]] || die "-D takes a port: $2"; FWD+=(-D "$2") ;;
 	-L | -R) FWD+=("$1" "$(spec "$1" "$2")") || exit 1 ;;
 	esac
 }
@@ -107,14 +108,14 @@ kept() { # the options as one line, for our files
 }
 spec() { # letter, what was typed -> what ssh wants. 8787 | cn04:8787 | 8080:80 | 8787:cn04:49171 | address:8787:cn04:49171
 	local f
-	[[ $2 =~ ^[][A-Za-z0-9._:/*-]+$ ]] || die "tünel böyle yazılmaz: $2"
+	[[ $2 =~ ^[][A-Za-z0-9._:/*-]+$ ]] || die "not a tunnel: $2"
 	if [[ $2 == *[][/]* ]]; then echo "$2"; return; fi
 	IFS=: read -ra f <<<"$2"
 	case ${#f[@]} in
 	1) f=("$(free "$1" "$2")" localhost "$2") ;;
 	2) if [[ ${f[0]} =~ ^[0-9]+$ ]]; then f=("${f[0]}" localhost "${f[1]}"); else f=("$(free "$1" "${f[1]}")" "${f[0]}" "${f[1]}"); fi ;;
 	esac
-	[[ ${#f[@]} -le 4 && ${f[-1]} =~ ^[0-9]+$ && ${f[-3]} =~ ^[0-9]+$ ]] || die "tünel böyle yazılmaz: $2 (ör. 8787, cn04:8787, 8787:cn04:49171)"
+	[[ ${#f[@]} -le 4 && ${f[-1]} =~ ^[0-9]+$ && ${f[-3]} =~ ^[0-9]+$ ]] || die "not a tunnel: $2 (e.g. 8787, cn04:8787, 8787:cn04:49171)"
 	(IFS=:; echo "${f[*]}")
 }
 free() { # ports below 1024 are root's here: 443 becomes 10443
@@ -129,19 +130,19 @@ busy() { # port -> who has it, or nothing
 	local l
 	l=$(ss -ltnpH "sport = :$1" 2>/dev/null | head -n 1)
 	[[ -n $l ]] || return 1
-	if [[ $l =~ \(\(\"([^\"]+)\" ]]; then echo "${BASH_REMATCH[1]}"; else echo "başka bir program"; fi
+	if [[ $l =~ \(\(\"([^\"]+)\" ]]; then echo "${BASH_REMATCH[1]}"; else echo "another program"; fi
 }
 arrow() { # letter, spec, host -> what the tunnel does, in words
 	local s=$2 h=${3##*@} at to near
 	at=localhost:$(port_of "$1" "$2")
 	case $1 in
-	-D) echo "$TEAL$at$N  →  $B$h$N ağı ${DIM}(SOCKS vekili)$N" ;;
+	-D) echo "$TEAL$at$N  →  $B$h$N network ${DIM}(SOCKS proxy)$N" ;;
 	-L | -R)
 		if [[ $s == *[][/]* ]]; then echo "$TEAL$1 $s$N"; return; fi
 		to=${s##*:}; s=${s%:*}; near=${s##*:}; s=${s%:*}
-		if [[ $1 == -R ]]; then echo "$B$h$N:${s##*:}  →  $TEAL$near:$to$N ${DIM}(buradaki)$N"
+		if [[ $1 == -R ]]; then echo "$B$h$N:${s##*:}  →  $TEAL$near:$to$N ${DIM}(here)$N"
 		elif [[ $near == localhost || $near == 127.0.0.1 || $near == "$h" ]]; then echo "$TEAL$at$N  →  $B$h$N:$to"
-		else echo "$TEAL$at$N  →  $B$near$N:$to ${DIM}($h üzerinden)$N"; fi
+		else echo "$TEAL$at$N  →  $B$near$N:$to ${DIM}(via $h)$N"; fi
 		;;
 	esac
 }
@@ -165,7 +166,7 @@ line() { # colour, mark, rest
 	if [ -n "$color" ]; then printf "  \033[38;2;%sm%s\033[0m %s · \033[1m%s\033[0m  \033[38;2;166;173;200m%s\033[0m\n" "$1" "$2" "$w" "$s" "$3"
 	else printf "  %s %s · %s  %s\n" "$2" "$w" "$s" "$3"; fi
 }
-if have; then line "166;227;161" "●" "açık, $(($($t list-windows -t "$s" | wc -l))) pencere"; else line "250;179;135" "○" "yeni oturum"; fi
+if have; then c=$(($($t list-windows -t "$s" | wc -l))); line "166;227;161" "●" "open, $c window$([ $c -eq 1 ] || echo s)"; else line "250;179;135" "○" "new session"; fi
 infocmp "$TERM" >/dev/null 2>&1 || { TERM=xterm-256color; export TERM; }
 case $w in
 kt) kt "$s" ;;
@@ -198,7 +199,7 @@ connect() {
 		tunnels=()
 		for ((i = 0; i < ${#FWD[@]}; i += 2)); do
 			if [[ ${FWD[i]} != -R ]] && who=$(busy "$(port_of "${FWD[@]:i:2}")"); then
-				say "$PEACH!$N $(port_of "${FWD[@]:i:2}") burada dolu ($who), o tüneli açmıyorum"
+				say "$PEACH!$N $(port_of "${FWD[@]:i:2}") is in use here ($who), skipping that tunnel"
 			else
 				tunnels+=("${FWD[@]:i:2}")
 				say "$MAUVE⇄$N $(arrow "${FWD[@]:i:2}" "$host")"
@@ -220,10 +221,10 @@ connect() {
 		((!${#tunnels[@]})) || rm -f "$RUN/$ID"
 		took=$(span $((EPOCHSECONDS - start)))
 		case $rc in
-		0) say "$GREEN●$N $what  $DIM$took · oturum orada açık$N"; return 0 ;;
-		80) say "$DIM○$N $what  $DIM$took · oturum kapandı$N"; return 0 ;;
-		81) say "$PEACH!$N orada tmux yok, düz kabuk açıyorum"; exec ssh -t "${VIA[@]}" "${tunnels[@]}" "$host" ;;
-		82) say "$RED✖$N $what  ${DIM}tmux orada hata verdi, sebebi yukarıda$N"; return 1 ;;
+		0) say "$GREEN●$N $what  $DIM$took · session still open there$N"; return 0 ;;
+		80) say "$DIM○$N $what  $DIM$took · session closed$N"; return 0 ;;
+		81) say "$PEACH!$N no tmux there, opening a plain shell"; exec ssh -t "${VIA[@]}" "${tunnels[@]}" "$host" ;;
+		82) say "$RED✖$N $what  ${DIM}tmux failed there, the reason is above$N"; return 1 ;;
 		255) ;;
 		*) return $rc ;;
 		esac
@@ -233,9 +234,9 @@ connect() {
 			stty sane 2>/dev/null
 		fi
 		if recent | awk -v h="$host" -v s="$session" -v t="$start" '$2 == h && $3 == s && $1 >= t { f = 1 } END { exit !f }'; then
-			say "$RED✖$N $what  ${DIM}bağlantı koptu ($took), oturum orada sürüyor$N"
+			say "$RED✖$N $what  ${DIM}connection lost ($took), the session goes on there$N"
 		else
-			say "$RED✖$N $B$host$N  ${DIM}bağlanamadım$N"
+			say "$RED✖$N $B$host$N  ${DIM}could not connect$N"
 		fi
 		again || return 255
 	done
@@ -243,7 +244,7 @@ connect() {
 again() {
 	local key
 	[[ -t 0 ]] || return 1
-	printf '    %sEnter%s yeniden dene   %sq%s çık ' "$MAUVE" "$N" "$MAUVE" "$N"
+	printf '    %sEnter%s try again   %sq%s quit ' "$MAUVE" "$N" "$MAUVE" "$N"
 	while IFS= read -rsn1 key; do [[ -z $key || $key == [qQ] ]] && break; done
 	printf '\n'
 	[[ -z ${key:-} ]]
@@ -258,25 +259,25 @@ probe() { # port here, port there -> what answers|its address in a browser
 		IFS= read -r -t 2 -n 80 l <&3; echo "$?|$l"' "$1" 2>/dev/null | tr -d '\0')
 	rc=${got%%|*} got=${got#*|}
 	case $got in
-	RFB*) echo "VNC ekranı|"; return ;;
-	SSH-*) echo "SSH sunucusu|"; return ;;
+	RFB*) echo "VNC screen|"; return ;;
+	SSH-*) echo "SSH server|"; return ;;
 	*mysql* | *MariaDB*) echo "MySQL / MariaDB|"; return ;;
 	?*) echo "$(clean "$got")|"; return ;;
 	esac
-	if [[ $rc == 1 ]]; then echo "!karşıda bu portu dinleyen yok|"; return; fi
+	if [[ $rc == 1 ]]; then echo "!nothing listens on that port over there|"; return; fi
 	for title in http https; do
 		out=$(curl -skL --max-redirs 3 -m 5 -w '\n%{http_code}' "$title://localhost:$1/" 2>/dev/null | tr -d '\0')
 		code=${out##*$'\n'}
 		[[ $code =~ ^[1-5][0-9][0-9]$ && ! ($code == 400 && $title == http) ]] || continue
 		got=$(tr '\n' ' ' <<<"$out" | grep -oiP '<title[^>]*>\s*\K[^<]+' | head -n 1)
-		echo "$(clean "${got:-web sayfası}")|$title://localhost:$1"
+		echo "$(clean "${got:-web page}")|$title://localhost:$1"
 		return
 	done
 	case $2 in
-	3389) echo "uzak masaüstü olabilir|" ;;
-	5432) echo "PostgreSQL olabilir|" ;;
-	6379) echo "Redis olabilir|" ;;
-	*) echo "bağlanıyor, kendini tanıtmıyor|" ;;
+	3389) echo "probably remote desktop|" ;;
+	5432) echo "probably PostgreSQL|" ;;
+	6379) echo "probably Redis|" ;;
+	*) echo "connects, but does not say what it is|" ;;
 	esac
 }
 load() { # id -> T_*, the options and the labels of an open tunnel
@@ -320,7 +321,7 @@ ask() { # what stands behind each tunnel -> T_LABELS
 	for ((i = 0; i < ${#FWD[@]}; i += 2)); do
 		case ${FWD[i]} in
 		-L) T_LABELS+=("$(probe "$(port_of "${FWD[@]:i:2}")" "${FWD[i + 1]##*:}")") ;;
-		-D) T_LABELS+=("tarayıcıda vekil: socks5h://localhost:$(port_of "${FWD[@]:i:2}")|") ;;
+		-D) T_LABELS+=("proxy for the browser: socks5h://localhost:$(port_of "${FWD[@]:i:2}")|") ;;
 		*) T_LABELS+=("|") ;;
 		esac
 	done
@@ -344,13 +345,13 @@ watch_tunnel() { # id -> 0 closed or left alone, 1 lost
 	k() { printf '%s%s%s %s   ' "$MAUVE" "$1" "$N" "$2"; }
 	for ((i = 0; i < ${#FWD[@]}; i += 2)); do [[ ${FWD[i]} == -R ]] || ports+="${ports:+ or }sport = :$(port_of "${FWD[@]:i:2}")"; done
 	for i in "${T_LABELS[@]}"; do [[ -n $url || $i != *\|http* ]] || url=${i#*|}; done
-	keys="${url:+$(k o "tarayıcıda aç")}$(k a açıklama)$(k b "arka planda bırak")$(k Ctrl-C kapat)"
+	keys="${url:+$(k o "open in browser")}$(k a describe)$(k b "leave in background")$(k Ctrl-C close)"
 	trap 'stop=1' INT
 	while [[ -z $stop ]]; do
 		alive "$1" || { trap - INT; printf '\r\e[K'; return 1; }
 		count=0
 		[[ -z $ports ]] || count=$(ss -tnH state established "( $ports )" 2>/dev/null | wc -l)
-		printf '\r\e[K  %s●%s açık  %s%s · %s bağlantı%s     %s' "$GREEN" "$N" "$DIM" "$(span $((EPOCHSECONDS - T_START)))" "$count" "$N" "$keys"
+		printf '\r\e[K  %s●%s open  %s%s · %s connection%s%s     %s' "$GREEN" "$N" "$DIM" "$(span $((EPOCHSECONDS - T_START)))" "$count" "$( ((count == 1)) || echo s)" "$N" "$keys"
 		key=''
 		IFS= read -rsn1 -t 1 key
 		case $key in
@@ -358,52 +359,52 @@ watch_tunnel() { # id -> 0 closed or left alone, 1 lost
 		a)
 			trap - INT
 			printf '\r\e[K'
-			IFS= read -rep '  açıklama: ' T_DESC
+			IFS= read -rep '  description: ' T_DESC
 			T_DESC=$(clean "$T_DESC")
 			save "$1"; note
 			screen
 			trap 'stop=1' INT
 			;;
-		b) trap - INT; printf '\r\e[K'; say "$GREEN●$N arka planda açık  ${DIM}görmek ve kapatmak için: skt -t$N"; return 0 ;;
+		b) trap - INT; printf '\r\e[K'; say "$GREEN●$N open in the background  ${DIM}to see or close it: skt -t$N"; return 0 ;;
 		esac
 	done
 	trap - INT
 	close "$1"
 	printf '\r\e[K'
-	say "$DIM○$N tünel kapandı  $DIM$(span $((EPOCHSECONDS - T_START)))$N"
+	say "$DIM○$N tunnel closed  $DIM$(span $((EPOCHSECONDS - T_START)))$N"
 }
 tunnel() { # host: open FWD and watch it
 	local i who id=$EPOCHSECONDS-$$ tries=0
-	((${#FWD[@]})) || die "-N için bir tünel gerekir: -L, -R ya da -D"
+	((${#FWD[@]})) || die "-N needs a tunnel: -L, -R or -D"
 	for ((i = 0; i < ${#FWD[@]}; i += 2)); do
 		[[ ${FWD[i]} != -R ]] || continue
-		! who=$(busy "$(port_of "${FWD[@]:i:2}")") || die "$(port_of "${FWD[@]:i:2}") burada dolu ($who). Açık tüneller: skt -t"
+		! who=$(busy "$(port_of "${FWD[@]:i:2}")") || die "$(port_of "${FWD[@]:i:2}") is in use here ($who). Open tunnels: skt -t"
 	done
 	T_HOST=$1 T_OPTIONS=$(kept) T_DESC=$DESC T_SESSION='' T_LABELS=()
 	[[ -n $T_DESC ]] || T_DESC=$(used | awk -F'|' -v h="$1" -v o="$T_OPTIONS" '$2 == h && $3 == o { print $4; exit }')
 	while :; do
 		if [[ -t 1 ]]; then
 			((tries)) || banner "$1"
-			printf '  %sbağlanıyor%s' "$DIM" "$N"
+			printf '  %sconnecting%s' "$DIM" "$N"
 		fi
 		if raise "$id" "$1"; then
 			T_START=$EPOCHSECONDS
-			[[ ! -t 1 ]] || printf '\r\e[K  %skarşı tarafa bakıyorum%s' "$DIM" "$N"
+			[[ ! -t 1 ]] || printf '\r\e[K  %slooking at the other end%s' "$DIM" "$N"
 			ask
 			save "$id"; note
 			if [[ -t 1 ]]; then ((tries)) && printf '\r\e[K' || printf '\r\e[K\e[2A\e[J'; fi
 			screen
-			if [[ ! -t 0 || ! -t 1 ]]; then say "arka planda açık, kapatmak için: skt -t"; return 0; fi
+			if [[ ! -t 0 || ! -t 1 ]]; then say "open in the background, to close it: skt -t"; return 0; fi
 			tries=0
 			watch_tunnel "$id" && return
-			say "$PEACH!$N bağlantı koptu, yeniden bağlanıyorum"
+			say "$PEACH!$N connection lost, connecting again"
 			tries=1
 		elif ((!tries)); then
 			printf '\r\e[K'
-			say "$RED✖$N $B$1$N  $DIM${ERROR:-bağlanamadım}$N"
+			say "$RED✖$N $B$1$N  $DIM${ERROR:-could not connect}$N"
 			again || return 255
 		else
-			printf '\r\e[K  %s!%s %s  %s%s sn sonra yeniden, Ctrl-C vazgeç%s' "$PEACH" "$N" "${ERROR:-bağlanamadım}" "$DIM" $((tries * 5)) "$N"
+			printf '\r\e[K  %s!%s %s  %sagain in %s s, Ctrl-C gives up%s' "$PEACH" "$N" "${ERROR:-could not connect}" "$DIM" $((tries * 5)) "$N"
 			sleep $((tries * 5)) || return 255
 			((tries >= 6)) || tries=$((tries + 1))
 			printf '\r\e[K'
@@ -427,7 +428,7 @@ tunnel_rows() { # kind, reference, what to show: the open ones, then what was op
 		label=${T_DESC:-${T_LABELS[0]:-}}; label=${label%%|*} label=${label#!}
 		seen+="$T_HOST|$T_OPTIONS"$'\n'
 		printf 'open\t%s\t%s●%s %s%s%s  %s%s%s\n' "$id" "$GREEN" "$N" "${label:+$B$TEXT$label$N  }" "$(short "$T_OPTIONS" "$T_HOST")" '' \
-			"$DIM" "açık $(span $((EPOCHSECONDS - T_START)))${T_SESSION:+, $T_SESSION oturumuyla}" "$N"
+			"$DIM" "open $(span $((EPOCHSECONDS - T_START)))${T_SESSION:+, with session $T_SESSION}" "$N"
 	done
 	while IFS='|' read -r at host opts desc; do
 		[[ $seen != *$'\n'"$host|$opts"$'\n'* ]] || continue
@@ -439,20 +440,20 @@ tunnels() { # what to look for, may be empty
 	[[ -z $1 ]] || one=(--select-1)
 	while :; do
 		list=$(tunnel_rows)
-		[[ -n $list ]] || die "henüz tünel açmadın. Örnek: skt -N -L 8787 <sunucu>"
+		[[ -n $list ]] || die "no tunnels yet. Example: skt -N -L 8787 <host>"
 		if [[ ! -t 0 || ! -t 1 ]] || ! command -v fzf >/dev/null; then cut -f3- <<<"$list"; return; fi
 		out=$(SKT_COLOR=1 fzf "${THEME[@]}" --height=60% --min-height=14 --delimiter='\t' --with-nth=3.. --query="$1" "${one[@]}" \
-			--border-label=' ⇄ tüneller ' --header='Enter aç, açıksa ekranına dön   Ctrl-X kapat ya da listeden sil   Esc çık' \
+			--border-label=' ⇄ tunnels ' --header='Enter open, or back to its screen   Ctrl-X close, or drop from the list   Esc quit' \
 			--expect=ctrl-x <<<"$list") || return 0
 		key=${out%%$'\n'*} out=${out#*$'\n'}
 		IFS=$'\t' read -r kind ref _ <<<"$out"
 		if [[ $kind == open ]]; then
 			load "$ref" || continue
-			if [[ -n $T_SESSION ]]; then say "$T_HOST · $T_SESSION oturumuna bağlı bir tünel; oradan ayrılınca kapanır"; return; fi
+			if [[ -n $T_SESSION ]]; then say "this tunnel belongs to session $T_SESSION on $T_HOST and closes when you leave it"; return; fi
 			if [[ $key == ctrl-x ]]; then close "$ref"; one=(); continue; fi
 			options "$T_OPTIONS"
 			screen
-			watch_tunnel "$ref" || { rm -f "$RUN/$ref" "$RUN/$ref.sock"; say "$PEACH!$N bağlantı koptu, yeniden bağlanıyorum"; tunnel "$T_HOST"; }
+			watch_tunnel "$ref" || { rm -f "$RUN/$ref" "$RUN/$ref.sock"; say "$PEACH!$N connection lost, connecting again"; tunnel "$T_HOST"; }
 			return
 		fi
 		if [[ $key == ctrl-x ]]; then
@@ -475,7 +476,7 @@ fetch() { # host -> its answer to "list" in LIST
 	pid=$!
 	if [[ -t 2 ]]; then
 		while kill -0 $pid 2>/dev/null; do
-			printf '\r  %s%s%s %s%s soruluyor%s' "$MAUVE" "${marks[i++ % 10]}" "$N" "$DIM" "$1" "$N" >&2
+			printf '\r  %s%s%s %sasking %s%s' "$MAUVE" "${marks[i++ % 10]}" "$N" "$DIM" "$1" "$N" >&2
 			sleep 0.08
 		done
 		printf '\r\e[K' >&2
@@ -496,28 +497,28 @@ sessions() { # LIST -> one line per session: name, tab, what to show
 		age=''
 		[[ ! $at =~ ^[0-9]+$ ]] || age=$(ago $((now > at ? now - at : 0)))
 		pad=$((width - ${#name}))
-		printf '%s\t%s %s%s%s%*s  %s%2s pencere  %s%s%s\n' "$name" "$mark" "$B$TEXT" "$name" "$N" "$pad" '' \
-			"$DIM" "$n" "$age" "$( ((on)) && echo " · şu an bağlı")" "$N"
+		printf '%s\t%s %s%s%s%*s  %s%2s %-7s  %s%s%s\n' "$name" "$mark" "$B$TEXT" "$name" "$N" "$pad" '' \
+			"$DIM" "$n" "$( ((n == 1)) && echo window || echo windows)" "$age" "$( ((on)) && echo " · attached")" "$N"
 	done <<<"$LIST"
 }
 list() {
 	local rc
 	fetch "$1"
 	rc=$?
-	((rc != 81)) || die "$1: orada tmux yok"
-	((rc == 0)) || die "$1: ${ERROR:-bağlanamadım}"
+	((rc != 81)) || die "$1: no tmux there"
+	((rc == 0)) || die "$1: ${ERROR:-could not connect}"
 	banner "$1"
 	say "$DIM${LIST%%|*}$N"
-	if [[ $LIST == *$'\n'* ]]; then sessions | cut -f2- | sed 's/^/  /'; else say "${DIM}açık oturum yok$N"; fi
+	if [[ $LIST == *$'\n'* ]]; then sessions | cut -f2- | sed 's/^/  /'; else say "${DIM}no open sessions$N"; fi
 }
 pick_session() { # host -> connect to the one chosen, or to a new one with the typed name
 	local rc got
 	fetch "$1"
 	rc=$?
-	((rc == 0 || rc == 81)) || die "$1: ${ERROR:-bağlanamadım}"
+	((rc == 0 || rc == 81)) || die "$1: ${ERROR:-could not connect}"
 	[[ $LIST == *$'\n'* ]] || { connect "$1" "$DEFAULT"; return; }
 	got=$(sessions | fzf "${THEME[@]}" --height=50% --min-height=12 --delimiter='\t' --with-nth=2.. \
-		--border-label=" 󰣀 $1 · ${LIST%%|*} " --header='Enter bağlan   yeni oturum için adını yazıp Enter' \
+		--border-label=" 󰣀 $1 · ${LIST%%|*} " --header='Enter attach   type a new name and Enter for a new session' \
 		--bind='enter:accept-or-print-query') || return 0
 	got=${got%%$'\t'*}
 	[[ -n $got ]] || return 0
@@ -529,10 +530,10 @@ pick_session() { # host -> connect to the one chosen, or to a new one with the t
 rows() { # host, session, options or "-", what to show: first what was used last, then every server
 	awk -F'\t' -v now="$EPOCHSECONDS" -v def="$DEFAULT" -v n="$N" -v b="$B$TEXT" -v dim="$DIM" -v mauve="$MAUVE" -v teal="$TEAL" '
 		function ago(s) {
-			if (s < 60) return "az önce"
-			if (s < 3600) return int(s / 60) " dk önce"
-			if (s < 86400) return int(s / 3600) " sa önce"
-			return int(s / 86400) " gün önce"
+			if (s < 60) return "just now"
+			if (s < 3600) return int(s / 60) " min ago"
+			if (s < 86400) return int(s / 3600) " h ago"
+			return int(s / 86400) (s < 172800 ? " day ago" : " days ago")
 		}
 		function pad(s, w) { while (length(s) < w) s = s " "; return s }
 		function where(h,   x, k, u) {
@@ -566,20 +567,20 @@ preview() { # host: address, way, sessions used there
 	local info via at host session any=''
 	IFS=$'\t' read -r info via < <(about "$1")
 	printf '\n %s󰣀 %s%s%s\n\n' "$MAUVE" "$B" "$1" "$N"
-	printf ' %sadres%s   %s\n' "$DIM" "$N" "$info"
-	[[ -z $via ]] || printf ' %sgeçit%s   %s\n' "$DIM" "$N" "$via"
+	printf ' %saddress%s  %s\n' "$DIM" "$N" "$info"
+	[[ -z $via ]] || printf ' %svia%s      %s\n' "$DIM" "$N" "$via"
 	while read -r at host session _; do
 		[[ $host == "$1" ]] || continue
-		[[ -n $any ]] || printf '\n %sson oturumlar%s\n' "$DIM" "$N"
+		[[ -n $any ]] || printf '\n %slast sessions%s\n' "$DIM" "$N"
 		any=1
 		printf ' %s󰋚%s %-14s %s%s%s\n' "$MAUVE" "$N" "$session" "$DIM" "$(ago $((EPOCHSECONDS - at)))" "$N"
 	done < <(recent)
 }
 pick() {
 	local out key host session opts
-	command -v fzf >/dev/null || die "fzf kurulu değil; sunucuyu yaz: skt <sunucu>"
+	command -v fzf >/dev/null || die "fzf is not installed; name the server: skt <host>"
 	out=$(rows | SKT_COLOR=1 fzf "${THEME[@]}" --delimiter='\t' --with-nth=4.. --border-label=' 󰣀 skt ' \
-		--header='Enter bağlan   Ctrl-S oradaki oturumlar   Ctrl-T tüneller   Esc çık' \
+		--header='Enter connect   Ctrl-S sessions there   Ctrl-T tunnels   Esc quit' \
 		--preview="'$SELF' --preview {1}" --preview-window='right,38%,border-left,<38(hidden)' \
 		--expect=ctrl-s,ctrl-t --bind='enter:accept-or-print-query') || return 0
 	key=${out%%$'\n'*} out=${out#*$'\n'}
@@ -595,29 +596,29 @@ usage() {
 	local c=$MAUVE$B d=$DIM n=$N
 	cat <<-E
 
-		  ${MAUVE}󰣀 ${B}skt$n  ${d}sunucuya bağlan, kaldığın tmux oturumuna gir$n
+		  ${MAUVE}󰣀 ${B}skt$n  ${d}ssh to a server, into the tmux session you left there$n
 
-		  ${c}skt$n                       sunucuyu listeden seç
-		  ${c}skt$n <sunucu>              "$DEFAULT" oturumu: varsa bağlanır, yoksa açar
-		  ${c}skt$n <sunucu> <oturum>     adını verdiğin oturum
-		  ${c}skt -$n                     en son bağlandığın yer, aynı geçit ve tünellerle
-		  ${c}skt -s$n <sunucu>           oradaki oturumlardan seç
-		  ${c}skt -l$n <sunucu>           oradaki oturumları göster
+		  ${c}skt$n                       pick a server from the list
+		  ${c}skt$n <host>                session "$DEFAULT": attach, or create it
+		  ${c}skt$n <host> <session>      the session you name
+		  ${c}skt -$n                     the last one again, same way and tunnels
+		  ${c}skt -s$n <host>             pick one of the sessions there
+		  ${c}skt -l$n <host>             list the sessions there
 
-		  ${B}Yol$n
-		  ${c}-J$n <geçit>                önce geçide, oradan sunucuya
-		  ${c}-p$n <port>                 ssh portu; sunucu:port da olur
-		  ${c}-b$n                        kt kurulu olsa da ortak tmux/byobu'ya bağlan
+		  ${B}Way$n
+		  ${c}-J$n <jump>                 through this host first
+		  ${c}-p$n <port>                 ssh port; host:port works too
+		  ${c}-b$n                        the shared tmux/byobu, even where kt is installed
 
-		  ${B}Tünel$n  ${d}oturumla birlikte açılır, bağlantıyla kapanır$n
-		  ${c}-L$n 8787                   buradaki 8787 → sunucudaki 8787
-		  ${c}-L$n cn04:8787              buradaki 8787 → sunucudan ulaşılan cn04:8787
-		  ${c}-L$n 8787:cn04:49171        ssh'taki uzun yazım
-		  ${c}-D$n [port]                 SOCKS vekili: sunucunun ağından gez (port yazmazsan $SOCKS)
-		  ${c}-R$n 8080:80                ters yön: sunucudaki 8080 → buradaki 80
-		  ${c}-N$n                        oturum açma, yalnız tünel; durum ekranıyla
-		  ${c}-m$n "yazı"                 tünele açıklama
-		  ${c}skt -t$n [ara]              tüneller: açık olanlar ve önce açtıkların
+		  ${B}Tunnels$n  ${d}open with the session and close with the connection$n
+		  ${c}-L$n 8787                   8787 here → 8787 on the server
+		  ${c}-L$n cn04:8787              8787 here → cn04:8787, reached from the server
+		  ${c}-L$n 8787:cn04:49171        the long form of ssh
+		  ${c}-D$n [port]                 SOCKS proxy: browse from the server's network (default port $SOCKS)
+		  ${c}-R$n 8080:80                the other way: 8080 on the server → 80 here
+		  ${c}-N$n                        no session, only the tunnel, with a status screen
+		  ${c}-m$n "text"                 describe the tunnel
+		  ${c}skt -t$n [search]           tunnels: the open ones and those you used before
 
 	E
 }
@@ -631,10 +632,10 @@ main() {
 		--preview) preview "$2"; return ;;
 		--hosts) hosts | awk -F'\t' '{ print $1 ":" ($2 == "" ? "" : $2 "@") ($3 == "" ? $1 : $3) }'; return ;;
 		--sessions) { echo "$DEFAULT"; recent | awk -v h="${2:-}" '$2 == h { print $3 }'; } | awk '!s[$0]++'; return ;;
-		-) last=$(recent | head -n 1); [[ -n $last ]] || die "daha önce bir yere bağlanmadın"
+		-) last=$(recent | head -n 1); [[ -n $last ]] || die "no earlier connection"
 			read -r _ host session opts <<<"$last"; args=("$host" "$session"); [[ -z $opts ]] || options "$opts" ;;
 		--help) usage; return ;;
-		--*) die "bilinmeyen seçenek: $1 (yardım: skt -h)" ;;
+		--*) die "unknown option: $1 (help: skt -h)" ;;
 		-*) # as with ssh: letters may stick together, and so may a letter and its value (-ND4999)
 			word=${1#-}
 			while [[ -n $word ]]; do
@@ -651,10 +652,10 @@ main() {
 					if [[ -n $word ]]; then value=$word word=''
 					elif [[ $flag == D && ! ${2:-} =~ ^([A-Za-z0-9.*-]+:)?[0-9]+$ ]]; then value=$SOCKS
 					elif (($# > 1)); then shift; value=$1
-					else die "-$flag bir değer ister (yardım: skt -h)"; fi
+					else die "-$flag takes a value (help: skt -h)"; fi
 					if [[ $flag == m ]]; then DESC=$(clean "$value"); else option "-$flag" "$value"; fi
 					;;
-				*) die "bilinmeyen seçenek: -$flag (yardım: skt -h)" ;;
+				*) die "unknown option: -$flag (help: skt -h)" ;;
 				esac
 			done
 			;;
@@ -662,10 +663,10 @@ main() {
 		esac
 		shift
 	done
-	((${#args[@]} <= 2)) || die "en çok iki ad: skt <sunucu> <oturum>"
+	((${#args[@]} <= 2)) || die "two names at most: skt <host> <session>"
 	if [[ $mode == tunnels ]]; then tunnels "${args[*]:-}"; return; fi
 	if ((!${#args[@]})); then
-		[[ $mode == connect && ${#WAY[@]} == 0 && ${#FWD[@]} == 0 ]] || die "hangi sunucu?"
+		[[ $mode == connect && ${#WAY[@]} == 0 && ${#FWD[@]} == 0 ]] || die "which server?"
 		pick
 		return
 	fi
