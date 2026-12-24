@@ -1,0 +1,27 @@
+#compdef skt
+
+# Completion for skt - servers from ~/.ssh/config, then the sessions used on that server.
+
+_skt() {
+  local curcontext="$curcontext" state line
+  local -a hosts sessions
+
+  _arguments -C -A '-*' \
+    '(-l --list -s --select)'{-s,--select}'[oradaki oturumlardan seç]' \
+    '(-s --select -l --list)'{-l,--list}'[oradaki oturumları göster]' \
+    '(-b --byobu)'{-b,--byobu}"[ortak tmux/byobu'ya bağlan]" \
+    '(- *)'{-h,--help}'[yardım]' \
+    '1: :->host' \
+    '2: :->session' && return 0
+
+  case $state in
+    host)
+      hosts=(${(f)"$(skt --hosts 2>/dev/null)"})
+      _describe -t hosts 'sunucu' hosts ;;
+    session)
+      sessions=(${(f)"$(skt --sessions "$line[1]" 2>/dev/null)"})
+      _describe -t sessions 'oturum' sessions ;;
+  esac
+}
+
+_skt "$@"
