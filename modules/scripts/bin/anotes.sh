@@ -12,18 +12,18 @@ CLASS=anote # margo's window rule goes by it
 usage() {
 	cat <<-E
 
-		  anotes [seçenek]      anote'u kendi penceresinde aç
+		  anotes [option]       open anote in a window of its own
 
-		  -t                    tek satırlık komutlar
-		  -M                    dosyalar
-		  -s                    ara
-		  -c                    dosya düzenle, oluştur
-		  -S, -A                karalama defteri
-		  -a <metin>            pencere açmadan not ekle
-		  -r                    açık pencereyi kapatıp yeniden aç
-		  -k                    açık pencereyi kapat
-		  -d                    terminali bekletme
-		  Başka her şey olduğu gibi anote'a gider (anote -h).
+		  -t                    one-line commands
+		  -M                    files
+		  -s                    search
+		  -c                    edit or create a file
+		  -S, -A                scratch page
+		  -a <text>             add a note without opening a window
+		  -r                    close the open window and open it again
+		  -k                    close the open window
+		  -d                    do not hold the terminal
+		  Anything else goes to anote as it is (anote -h).
 
 	E
 }

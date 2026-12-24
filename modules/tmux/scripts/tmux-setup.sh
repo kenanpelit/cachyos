@@ -3418,7 +3418,7 @@ THEME=(
 say() { printf '  %s\n' "$*"; }
 fail() { printf '  %s✖%s %s\n' "$RED" "$N" "$*" >&2; }
 die() { fail "$*"; exit 1; }
-need() { command -v "$1" >/dev/null || die "$1 kurulu değil"; }
+need() { command -v "$1" >/dev/null || die "$1 is not installed"; }
 
 # ── Where we are ─────────────────────────────────────────────────────────────
 PANE='' POPUP='' # the tmux pane that Ctrl-O types into; whether we are a popup above it
@@ -3454,7 +3454,7 @@ prepare() {
 	if [[ ! -d $ANOTE_DIR/.git ]] && command -v git >/dev/null; then
 		git -C "$ANOTE_DIR" init -q -b main
 		printf '%s\n' '/backups/' '*.swp' '*~' >"$ANOTE_DIR/.gitignore"
-		record "başlangıç"
+		record "start"
 	fi
 }
 record() { # message: keep the present state in the local history
@@ -3496,8 +3496,8 @@ list() { # what -> its rows, dressed and with the last used first
 		BEGIN { while ((getline l < used) > 0) { split(l, u, "\t"); rank[u[2] FS u[3] FS u[4]] = ++last } }
 		{
 			key = $1 FS $2 FS $4
-			label = $1 == "command" ? "komut" : $1
-			if ($1 == "file") { label = $2; if (!sub(/\/.*/, "", label)) label = "not" }
+			label = $1 == "command" ? "command" : $1
+			if ($1 == "file") { label = $2; if (!sub(/\/.*/, "", label)) label = "note" }
 			show = (key in rank ? mauve "󰋚" n : " ") " "
 			if (what == "all") show = show teal sprintf("%-8s", label) n " "
 			if ($1 == "line") show = show dim $2 ":" $3 n "  " $4
@@ -3564,27 +3564,27 @@ paste_into() { # pane: type the buffer there. Enter is never pressed, so several
 	if ((lines > 0)) && [[ $(tmux display-message -p -t "$1" '#{bracket_paste_flag}') != 1 ]]; then
 		TEXT=$(tmux show-buffer -b anote)
 		tmux delete-buffer -b anote
-		copy && flash "$1" "çok satırlı, buraya yazsam satırlar çalışırdı; panoya kopyaladım"
+		copy && flash "$1" "several lines, typing them here would run them; copied instead"
 		return 1
 	fi
 	tmux paste-buffer -p -d -b anote -t "$1"
 }
 act() { # copy|type, kind, path, line, title
 	TEXT=$(content "$2" "$3" "$4")
-	[[ -n $TEXT ]] || { say "$PEACH!$N boş: $5"; sleep 1; return 1; }
+	[[ -n $TEXT ]] || { say "$PEACH!$N empty: $5"; sleep 1; return 1; }
 	fill || return 1
 	used "$2" "$3" "$5"
 	case $1 in
 	type)
-		if [[ -z $PANE ]]; then copy && tell "tmux açık değil, panoya kopyalandı: $5"; return; fi
+		if [[ -z $PANE ]]; then copy && tell "no tmux open, copied instead: $5"; return; fi
 		printf '%s' "$TEXT" | tmux load-buffer -b anote -
 		if [[ -n $POPUP ]]; then paste_into "$PANE"
 		elif [[ -z ${TMUX:-} ]]; then
-			if paste_into "$PANE"; then tell "tmux'a yazıldı ($(tmux display-message -p -t "$PANE" '#{session_name}')): $5"
-			else tell "çok satırlı, yazılmadı; panoya kopyalandı: $5"; fi
+			if paste_into "$PANE"; then tell "typed into tmux ($(tmux display-message -p -t "$PANE" '#{session_name}')): $5"
+			else tell "several lines, not typed; copied instead: $5"; fi
 		else tmux run-shell -b -d 0.3 "$(printf '%q --paste-into %q' "$SELF" "$PANE")"; fi # when our own prompt is back
 		;;
-	copy) if copy; then tell "kopyalandı: $5"; else sorry "pano bulunamadı (wl-copy, xclip, clipse, tmux)"; fi ;;
+	copy) if copy; then tell "copied: $5"; else sorry "no clipboard found (wl-copy, xclip, clipse, tmux)"; fi ;;
 	esac
 }
 edit() { # path below ~/.anote, line
@@ -3603,7 +3603,7 @@ open() { # path, line
 }
 scratch() { # this month's page, with a heading that goes away again if nothing was written
 	local f size sum e
-	if [[ -n $POPUP ]]; then in_window karalama --scratch; return; fi
+	if [[ -n $POPUP ]]; then in_window scratch --scratch; return; fi
 	page
 	f=$PAGE size=$(stat -c %s "$f")
 	printf '\n#### %s\n\n' "$(date "+$DATE_FORMAT")" >>"$f"
@@ -3615,7 +3615,7 @@ scratch() { # this month's page, with a heading that goes away again if nothing 
 		truncate -s "$size" "$f"
 		if [[ -n $PAGE_NEW ]]; then rm -f "$f"; fi
 	fi
-	record "karalama"
+	record "scratch"
 }
 page() { # PAGE: this month's scratch file
 	PAGE=$ANOTE_DIR/scratch/$(date +%Y-%m).txt PAGE_NEW=''
@@ -3625,18 +3625,18 @@ page() { # PAGE: this month's scratch file
 jot() { # text
 	page
 	printf '\n#### %s\n%s\n' "$(date "+$DATE_FORMAT")" "$1" >>"$PAGE"
-	record "not"
-	say "$GREEN✓$N not eklendi: ${PAGE/#"$HOME"/\~}"
+	record "note"
+	say "$GREEN✓$N note added: ${PAGE/#"$HOME"/\~}"
 }
 add() { # title, may be empty: a new snippet from stdin or the clipboard
 	local title=$1 f=$ANOTE_DIR/$NEW
 	if [[ -t 0 ]]; then TEXT=$(clipboard | tr -d '\0'); else TEXT=$(tr -d '\0'); fi
-	[[ -n ${TEXT//[[:space:]]/} ]] || { fail "pano boş"; return 1; }
-	((${#TEXT} <= 50000)) || { fail "panodaki metin çok uzun (${#TEXT} harf)"; return 1; }
-	! grep -qE '^##{1,3};' <<<"$TEXT" || { fail "metinde '####;' ile başlayan satır var, snippet'leri böler"; return 1; }
+	[[ -n ${TEXT//[[:space:]]/} ]] || { fail "the clipboard is empty"; return 1; }
+	((${#TEXT} <= 50000)) || { fail "the clipboard is too long (${#TEXT} characters)"; return 1; }
+	! grep -qE '^##{1,3};' <<<"$TEXT" || { fail "a line in it starts with '####;', that would split the snippets"; return 1; }
 	if [[ -z $title ]]; then
 		printf '\n%s%s%s\n\n' "$DIM" "$(head -n 12 <<<"$TEXT" | cut -c1-120)" "$N"
-		IFS= read -rep '  Başlık (boş: vazgeç): ' title </dev/tty || return 1
+		IFS= read -rep '  Title (empty: cancel): ' title </dev/tty || return 1
 		[[ -n $title ]] || return 1
 	fi
 	title=${title//[[:cntrl:]]/ }
@@ -3645,40 +3645,40 @@ add() { # title, may be empty: a new snippet from stdin or the clipboard
 	printf '####; %s\n%s\n' "$title" "$TEXT" >>"$f"
 	used snippet "$NEW" "$title"
 	record "snippet: $title"
-	say "$GREEN✓$N eklendi: $title  $DIM$NEW$N"
+	say "$GREEN✓$N added: $title  $DIM$NEW$N"
 }
 new_file() {
 	local f
 	cd "$ANOTE_DIR" || return
-	IFS= read -rep '  Dosya (Tab tamamlar): ' -i 'notes/' f </dev/tty || return
+	IFS= read -rep '  File (Tab completes): ' -i 'notes/' f </dev/tty || return
 	[[ -n $f && $f != */ && $f != /* && /$f/ != */../* ]] || return
 	mkdir -p "$(dirname "$f")"
 	open "$f" 1
 }
 remove() { # kind, path
 	local yes
-	[[ $1 == file ]] || { say "yalnız dosya silinir; snippet'i Ctrl-E ile düzenle"; sleep 1.5; return; }
-	IFS= read -rn1 -p "  $2 silinsin mi? (e/h) " yes </dev/tty
-	[[ $yes == [eE] ]] || return
-	record "silmeden önce"
+	[[ $1 == file ]] || { say "only files can be deleted; edit a snippet with Ctrl-E"; sleep 1.5; return; }
+	IFS= read -rn1 -p "  delete $2? (y/n) " yes </dev/tty
+	[[ $yes == [yY] ]] || return
+	record "before deleting"
 	if ! git -C "$ANOTE_DIR" ls-files --error-unmatch -- "$2" >/dev/null 2>&1 || ! git -C "$ANOTE_DIR" diff --quiet HEAD -- "$2"; then
-		say "geçmişe alınamadı, silmedim"; sleep 1.5; return
+		say "could not save it to the history, not deleted"; sleep 1.5; return
 	fi
 	rm -f -- "${ANOTE_DIR:?}/$2"
-	record "sil: $2"
+	record "delete: $2"
 }
 
 # ── The list ─────────────────────────────────────────────────────────────────
-declare -A NAME=([all]=anote [snippet]=snippet [cheat]=cheat [command]=komut [file]=dosya [cheatfile]="cheat dosyası" [any]=düzenle [line]=ara)
+declare -A NAME=([all]=anote [snippet]=snippet [cheat]=cheat [command]=command [file]=file [cheatfile]="cheat file" [any]=edit [line]=search)
 declare -A NEXT=([all]=snippet [snippet]=cheat [cheat]=command [command]=file [file]=all [cheatfile]=all)
 browse() { # what, copy|edit|print for Enter
 	local what=$1 enter=$2 query='' out key kind path line title header verb
 	need fzf
 	setsid -f "$SELF" --snapshot >/dev/null 2>&1 # what was changed outside of anote
 	while :; do
-		case $enter in copy) verb=kopyala ;; edit) verb=düzenle ;; *) verb=göster ;; esac
-		header="Enter $verb   Esc $([[ $what == all || $enter != copy ]] && echo çık || echo "geri, hepsi")"
-		[[ $enter != copy ]] || header+=$'\n'"Ctrl-  O bölmeye yaz    E düzenle      T tür"$'\n'"       S panodan ekle   F yeni dosya   G karalama"
+		case $enter in copy) verb=copy ;; edit) verb=edit ;; *) verb=show ;; esac
+		header="Enter $verb   Esc $([[ $what == all || $enter != copy ]] && echo quit || echo "back to all")"
+		[[ $enter != copy ]] || header+=$'\n'"Ctrl-  O type into pane   E edit       T kind"$'\n'"       S add clipboard    F new file   G scratch"
 		out=$(list "$what" | ANOTE_COLOR=1 fzf "${THEME[@]}" --delimiter='\t' --with-nth=5 --prompt="${NAME[$what]} ❯ " \
 			--query="$query" --header="$header" --print-query \
 			--expect="$([[ $enter == copy ]] && echo ctrl-o,ctrl-t,ctrl-s,ctrl-f,ctrl-g || echo ctrl-o)" \
@@ -3711,22 +3711,22 @@ browse() { # what, copy|edit|print for Enter
 
 # ── From the command line ────────────────────────────────────────────────────
 show() { # path
-	[[ -f $ANOTE_DIR/$1 ]] || die "dosya bulunamadı: $1"
+	[[ -f $ANOTE_DIR/$1 ]] || die "no such file: $1"
 	if [[ -n $BAT && -t 1 ]]; then "$BAT" --color=always -pp "$ANOTE_DIR/$1"; else cat -- "$ANOTE_DIR/$1"; fi
 }
 search() { # words, as they are; small letters find capitals too
 	local case=()
 	[[ $1 == *[[:upper:]]* ]] || case=(-i)
 	cd "$ANOTE_DIR" || exit 1
-	grep -rnIF --color=auto --exclude-dir=backups --exclude-dir='.?*' --exclude='.*' "${case[@]}" -e "$1" . || { say "bulunamadı: $1"; return 1; }
+	grep -rnIF --color=auto --exclude-dir=backups --exclude-dir='.?*' --exclude='.*' "${case[@]}" -e "$1" . || { say "not found: $1"; return 1; }
 }
 edit_or_create() { # path
 	local dir yes
-	[[ $1 != /* && /$1/ != */../* ]] || die "yol ~/.anote içinden verilir: $1"
+	[[ $1 != /* && /$1/ != */../* ]] || die "the path is taken from ~/.anote: $1"
 	dir=$(dirname "$ANOTE_DIR/$1")
 	if [[ ! -d $dir ]]; then
-		IFS= read -rp "  $(dirname "$1") dizini yok, oluşturayım mı? (e/h) " yes
-		[[ $yes == [eE] ]] || return 1
+		IFS= read -rp "  no directory $(dirname "$1"), create it? (y/n) " yes
+		[[ $yes == [yY] ]] || return 1
 		mkdir -p "$dir"
 	fi
 	open "$1" 1
@@ -3734,7 +3734,7 @@ edit_or_create() { # path
 write_config() {
 	mkdir -p "$(dirname "$CONFIG_FILE")"
 	[[ -f $CONFIG_FILE ]] || cat >"$CONFIG_FILE" <<-E
-		# anote: baştaki # kaldırılınca geçerli olur
+		# anote: remove the leading # to set one
 		# ANOTE_DIR="\$HOME/.anote"
 		# EDITOR="nvim"
 		# DATE_FORMAT="%Y-%m-%d %H:%M:%S"
@@ -3746,13 +3746,13 @@ doctor() {
 	for c in wl-copy xclip clipse tmux; do ! command -v "$c" >/dev/null || clip+="$c "; done
 	cat <<-E
 
-		  notlar    $ANOTE_DIR
-		  geçmiş    $(git -C "$ANOTE_DIR" log -1 --format='%h, %ar' 2>/dev/null || echo yok)
-		  sayılar   $(rows snippet | wc -l) snippet, $(rows cheat | wc -l) cheat, $(rows command | wc -l) komut, $(rows file | wc -l) dosya
-		  düzenle   $EDITOR
-		  pano      ${clip:-yok}
-		  fzf, bat  $(command -v fzf || echo yok), ${BAT:-yok}
-		  ayar      $CONFIG_FILE$([[ -f $CONFIG_FILE ]] || echo " (yok, gerekmez)")
+		  notes     $ANOTE_DIR
+		  history   $(git -C "$ANOTE_DIR" log -1 --format='%h, %ar' 2>/dev/null || echo none)
+		  counts    $(rows snippet | wc -l) snippets, $(rows cheat | wc -l) cheats, $(rows command | wc -l) commands, $(rows file | wc -l) files
+		  editor    $EDITOR
+		  clipboard ${clip:-none}
+		  fzf, bat  $(command -v fzf || echo none), ${BAT:-none}
+		  config    $CONFIG_FILE$([[ -f $CONFIG_FILE ]] || echo " (none, not needed)")
 
 	E
 }
@@ -3760,34 +3760,34 @@ usage() {
 	local c=$MAUVE$B d=$DIM n=$N
 	cat <<-E
 
-		  ${MAUVE}󰠮 ${B}anote$n  ${d}snippet, cheat ve notlar: bul, kopyala, yaz$n
+		  ${MAUVE}󰠮 ${B}anote$n  ${d}snippets, cheats and notes: find, copy, type$n
 
-		  ${c}anote$n              hepsi tek listede
-		  ${c}anote -t$n           snippet'ler
-		  ${c}anote -S$n           tek satırlık komutlar (cheats/snippetrc)
-		  ${c}anote -M$n           dosyalar, bütün içerik kopyalanır; ${c}-Ms$n yalnız cheats
-		  ${c}anote -s$n [metin]   metin verirsen sonuçları yazar, vermezsen listede arar
-		  ${c}anote -e$n [dosya]   düzenle; yoksa oluşturur
-		  ${c}anote -p$n [dosya]   göster
-		  ${c}anote -n$n [başlık]  panodakini yeni snippet yap; ${d}komut | anote -n "başlık"$n da olur
-		  ${c}anote -a$n <metin>   karalama defterine not
-		  ${c}anote --scratch$n    karalama defterini aç (${c}-A$n)
-		  ${c}anote -l$n, ${c}-d$n       dosyalar, dizinler
-		  ${c}anote -i$n           snippet nasıl yazılır
-		  ${c}anote -c$n, ${c}--doctor$n ayar dosyası, durum
+		  ${c}anote$n              everything in one list
+		  ${c}anote -t$n           snippets
+		  ${c}anote -S$n           one-line commands (cheats/snippetrc)
+		  ${c}anote -M$n           files, copied whole; ${c}-Ms$n cheats only
+		  ${c}anote -s$n [text]    print what matches; without text, search in a list
+		  ${c}anote -e$n [file]    edit, or create
+		  ${c}anote -p$n [file]    show
+		  ${c}anote -n$n [title]   make the clipboard a new snippet; ${d}command | anote -n "title"$n works too
+		  ${c}anote -a$n <text>    add a note to the scratch page
+		  ${c}anote --scratch$n    open the scratch page (${c}-A$n)
+		  ${c}anote -l$n, ${c}-d$n       files, directories
+		  ${c}anote -i$n           how to write a snippet
+		  ${c}anote -c$n, ${c}--doctor$n config file, state
 
-		  ${B}Listede$n
-		  ${c}Enter$n              kopyala
-		  ${c}Ctrl-O$n             tmux bölmesine yaz; Enter'a basmaz
-		  ${c}Ctrl-E$n             düzenle
-		  ${c}Ctrl-T$n             tür: hepsi, snippet, cheat, komut, dosya
-		  ${c}Ctrl-S$n             panodakini snippet olarak ekle
-		  ${c}Ctrl-F$n, ${c}Ctrl-G$n     yeni dosya, karalama defteri
-		  ${c}Shift-Del$n          dosyayı sil
-		  ${c}Tab$n, ${c}Shift-Tab$n     aşağı, yukarı; ${c}Ctrl-J$n, ${c}Ctrl-K$n önizlemede
-		  ${c}Esc$n                alt listeden hepsine, oradan çık; ${c}Ctrl-C$n hemen çık
+		  ${B}In the list$n
+		  ${c}Enter$n              copy
+		  ${c}Ctrl-O$n             type it into the tmux pane, without pressing Enter
+		  ${c}Ctrl-E$n             edit
+		  ${c}Ctrl-T$n             kind: all, snippet, cheat, command, file
+		  ${c}Ctrl-S$n             add the clipboard as a snippet
+		  ${c}Ctrl-F$n, ${c}Ctrl-G$n     new file, scratch page
+		  ${c}Shift-Del$n          delete the file
+		  ${c}Tab$n, ${c}Shift-Tab$n     down, up; ${c}Ctrl-J$n, ${c}Ctrl-K$n in the preview
+		  ${c}Esc$n                from a kind back to all, from there quit; ${c}Ctrl-C$n quits at once
 
-		  ${d}Son kullandıkların üsttedir. Değişikliklerin geçmişi: git -C ~/.anote log -p$n
+		  ${d}What you used last comes first. History of your changes: git -C ~/.anote log -p$n
 
 	E
 }
@@ -3795,20 +3795,20 @@ formats() {
 	local t=$TEAL n=$N d=$DIM
 	cat <<-E
 
-		  ${B}Snippet ve cheat$n  ${d}snippets/ ve cheats/ altındaki dosyalarda$n
+		  ${B}Snippets and cheats$n  ${d}in the files below snippets/ and cheats/$n
 
-		  ${t}####; Başlık$n
-		  içerik; bir sonraki ${t}####;$n satırına kadar hepsi kopyalanır, boş satırlar da
+		  ${t}####; Title$n
+		  the text; everything up to the next ${t}####;$n is copied, empty lines too
 
-		  ${d}###; ya da ##; ile başlayan satırlar kopyalanmaz.$n
+		  ${d}Lines that start with ###; or ##; are not copied.$n
 
-		  ${B}Tek satırlık komut$n  ${d}cheats/snippetrc içinde$n
+		  ${B}One-line commands$n  ${d}in cheats/snippetrc$n
 
-		  ${t}df -h  # disk doluluğu$n      ${d}açıklamasıyla kopyalanır$n
+		  ${t}df -h  # disk usage$n         ${d}copied with its comment$n
 
-		  ${B}Boşluk$n  ${d}kullanırken sorulur$n
+		  ${B}Blanks$n  ${d}asked for when you use it$n
 
-		  ${t}ssh {?sunucu} systemctl restart {?servis}$n
+		  ${t}ssh {?host} systemctl restart {?service}$n
 
 	E
 }
@@ -3821,7 +3821,7 @@ main() {
 	--rows) list "$2"; return ;;
 	--preview) preview "${@:2}"; return ;;
 	--paste-into) paste_into "$2"; return ;;
-	--snapshot) record "anote dışında"; return ;;
+	--snapshot) record "outside of anote"; return ;;
 	esac
 	prepare
 	locate
@@ -3836,14 +3836,14 @@ main() {
 		if [[ -z ${2:-} ]]; then browse any edit; elif [[ -n ${3:-} ]]; then edit "$2" "$3"; else edit_or_create "$2"; fi ;;
 	-p | --print) if [[ -n ${2:-} ]]; then show "$2"; else browse file print; fi ;;
 	-n | --new) add "${*:2}" ;;
-	-a | --auto) [[ -n ${2:-} ]] || die "not metni eksik: anote -a \"metin\""; jot "${*:2}" ;;
+	-a | --auto) [[ -n ${2:-} ]] || die "the note is missing: anote -a \"text\""; jot "${*:2}" ;;
 	-A | --audit | --scratch) scratch ;;
 	-l | --list) cd "$ANOTE_DIR" && all_files ;;
 	-d | --dir) cd "$ANOTE_DIR" && find . -mindepth 1 -type d -not -path '*/.*' -printf '%P\n' | sort ;;
 	-c | --config) write_config ;;
 	--remove) remove "$2" "$3" ;;
 	--doctor) doctor ;;
-	-*) die "bilinmeyen seçenek: $1 (yardım: anote -h)" ;;
+	-*) die "unknown option: $1 (help: anote -h)" ;;
 	*) show "$1" ;;
 	esac
 }
