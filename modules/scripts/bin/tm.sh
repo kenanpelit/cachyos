@@ -600,6 +600,7 @@ create_layout() {
 	local shell_cmd="${SHELL:-/bin/zsh} -l"
 	# Layout pencerelerinin başlangıç dizini — env ile override edilebilir.
 	local cwd="${TM_LAYOUT_CWD:-$HOME}"
+	# Pencerelere ad verilmez: `-n` tmux'ın otomatik adlandırmasını (simge + dizin) kapatır.
 
 	if ! has_session_exact "$session_name"; then
 		error "Oturum '$session_name' bulunamadı."
@@ -611,18 +612,18 @@ create_layout() {
 	case "$layout_num" in
 	1)
 		# Tek panel düzeni (sadece yeni pencere, split yok — placeholder)
-		tmux_try new-window -t "$session_name" -n 'kenp' -c "$cwd"
+		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try select-pane -t 1
 		;;
 	2)
 		# İki panel düzeni (dikey bölme - %80 üst)
-		tmux_try new-window -t "$session_name" -n 'kenp' -c "$cwd"
+		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -v -l 80% -c "$cwd"
 		tmux_try select-pane -t 2
 		;;
 	3)
 		# Üç panel L-şekilli düzen
-		tmux_try new-window -t "$session_name" -n 'kenp' -c "$cwd"
+		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -h -l 80% -c "$cwd"
 		tmux_try select-pane -t 2
 		tmux_try split-window -v -l 85% -c "$cwd"
@@ -630,7 +631,7 @@ create_layout() {
 		;;
 	4)
 		# Dört panel grid düzeni
-		tmux_try new-window -t "$session_name" -n 'kenp' -c "$cwd"
+		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -h -l 80% -c "$cwd"
 		tmux_try split-window -v -l 80% -c "$cwd"
 		tmux_try select-pane -t 1
@@ -639,7 +640,7 @@ create_layout() {
 		;;
 	5)
 		# Beş panel düzeni
-		tmux_try new-window -t "$session_name" -n 'kenp' -c "$cwd"
+		tmux_try new-window -t "$session_name" -c "$cwd"
 		tmux_try split-window -h -l 70% -c "$cwd"
 		tmux_try split-window -h -l 50% -c "$cwd"
 		tmux_try select-pane -t 1
