@@ -12,7 +12,8 @@
 # Needs bash and an internet connection; root or sudo only for packages. Replaced files are kept in
 # ~/.local/state/tmux/setup-backup/<time>/. A running tmux is never restarted or reloaded.
 # On a host named hay: Catppuccin, bar on top, player and kripto. Anywhere else: Tokyo Night, bar at the bottom,
-# neither of the two.
+# neither of the two, Ctrl-b as a second prefix. Settings of one machine go into ~/.config/tmux/local.conf, which
+# this script never touches.
 # Not inside: notes (anote), sesh sessions and the fzf launchers. They are personal and stay where they are.
 set -euo pipefail
 
@@ -62,7 +63,8 @@ manager() {
 pkg_install() {
 	case $(manager) in
 	pacman) as_root pacman -S --needed --noconfirm "$1" ;;
-	apt-get) as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$1" ;;
+	# needrestart would restart services that only wait for older updates
+	apt-get) as_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq "$1" ;;
 	dnf) as_root dnf install -y -q "$1" ;;
 	zypper) as_root zypper -n -q install "$1" ;;
 	*) return 1 ;;
@@ -341,7 +343,7 @@ exit
 #  Written for tmux 3.8, works from 3.2 on: newer options are set with -q, which skips
 #  them silently where they do not exist.
 #  On hay: Catppuccin Mocha, bar on top. On any other host: Tokyo Night, bar at the bottom,
-#  no player and kripto (two %if blocks, sections 1 and 6).
+#  no player and kripto (two %if blocks, sections 1 and 6), C-b as a second prefix.
 #  Prefix: C-a  ·  Reload: prefix R  ·  Cheatsheet: prefix ?
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -826,14 +828,16 @@ set  -g  @sl_nowait '#[fg=#{E:@sess_bg}]#[bg=#{@cat_surface1}]#{@sep_l_main}'
 set  -g  status-left  "#{E:@status_left}"
 set  -g  @status_left "#{E:@sl_sess}#{?#{E:@waiting},#{E:@sl_wait},#{E:@sl_nowait}}#{@theme_b16}#[bold] #{@huma_online} #{@theme_b17}#{@sep_l_main} "
 
-# ── Status-right: mode → anka → player → kripto → ssh → host
+# ── Status-right: extra → mode → anka → player → kripto → ssh → host
 #   Mode, player and ssh are drawn only when they have something to say; player and
 #   kripto also give way to the window tabs on a client narrower than 130 columns.
 #   The cap between two blocks has the next block's colour on the previous one's, so
 #   @sr_bg_* give the background a block is drawn on.
+#   @status_extra is empty here; a machine's local.conf can fill it.
 #   Own mode badge instead of @huma_mode: that one also marks "mouse on", which is always.
 #   The host is quiet on purpose: the accent colour marks where you are, the host never changes.
 #   The prefix shows in the session block. ❐ copy mode · ⚏ synchronize · 󰒲 suspended (F12)
+set  -g  @status_extra ''
 set  -g  @mode_badge   '#{?pane_in_mode,❐ ,}#{?pane_synchronized,⚏ ,}#{?#{==:#{client_key_table},suspended},󰒲 ,}'
 set  -g  @wide         '#{e|>=:#{client_width},130}'
 set  -g  @show_player  '#{&&:#{!=:#{@huma_player},},#{E:@wide}}'
@@ -847,7 +851,7 @@ set  -g  @sr_kripto '#[fg=#{@cat_surface1}]#[bg=#{E:@sr_bg_kripto}]#{@sep_r_main
 set  -g  @sr_ssh    '#[fg=#{@cat_blue}]#[bg=#{E:@sr_bg_ssh}]#{@sep_r_main}#{@theme_b19} ⚿ #{@huma_ssh} '
 set  -g  @sr_host   '#[fg=#{@cat_surface0}]#[bg=#{E:@sr_bg_host}]#[nobold]#{@sep_r_main}#{@theme_b7} ⌘ #h '
 set  -g  status-right  "#{E:@status_right}"
-set  -g  @status_right "#{?#{E:@mode_badge},#{E:@sr_mode},}#{@theme_b15} ◉ #{@anka_status} #{?#{E:@show_player},#{E:@sr_player},}#{?#{E:@show_kripto},#{E:@sr_kripto},}#{?@huma_ssh,#{E:@sr_ssh},}#{E:@sr_host}"
+set  -g  @status_right "#{T:@status_extra}#{?#{E:@mode_badge},#{E:@sr_mode},}#{@theme_b15} ◉ #{@anka_status} #{?#{E:@show_player},#{E:@sr_player},}#{?#{E:@show_kripto},#{E:@sr_kripto},}#{?@huma_ssh,#{E:@sr_ssh},}#{E:@sr_host}"
 
 
 # ─── 5) PLUGIN LIST ────────────────────────────────────────────────────────────
@@ -932,7 +936,14 @@ set -g status-position bottom
 set -g @huma-kripto-coins ''
 set -g @show_kripto 0
 set -g @show_player 0
+# Reached from inside hay's tmux, which keeps C-a for itself: C-b is a prefix there too.
+set -g prefix2 C-b
+bind C-b send-prefix -2
 %endif
+
+# Settings of one machine only, if it has any (tmux-setup.sh never touches the file), e.g.
+#   set -g @status_extra '#(~/.local/bin/some-status) %H:%M '
+source-file -q ~/.config/tmux/local.conf
 
 
 # ─── 7) TPM INIT ───────────────────────────────────────────────────────────────
@@ -945,6 +956,8 @@ run '~/.config/tmux/plugins/tpm/tpm'
 ╔════════════════════════════════════════════════════════════════════════════╗
 ║                  TMUX KEYBINDING REFERENCE · Prefix: Ctrl-a                 ║
 ╚════════════════════════════════════════════════════════════════════════════╝
+
+ On every machine but hay Ctrl-b is a prefix too: inside hay's tmux, Ctrl-a stays there.
 
  SESSION
    prefix + S        New session (in the current directory, and switch to it)

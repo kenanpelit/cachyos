@@ -2,6 +2,8 @@
 ║                  TMUX KEYBINDING REFERENCE · Prefix: Ctrl-a                 ║
 ╚════════════════════════════════════════════════════════════════════════════╝
 
+ On every machine but hay Ctrl-b is a prefix too: inside hay's tmux, Ctrl-a stays there.
+
  SESSION
    prefix + S        New session (in the current directory, and switch to it)
    prefix + $        Rename session
