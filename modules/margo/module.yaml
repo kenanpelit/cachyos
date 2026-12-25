@@ -24,6 +24,8 @@ dotfiles:
     target: ~/.config/margo/layouts/layout_default.conf
   - source: dotfiles/margo/binds.conf
     target: ~/.config/margo/binds.conf
+  - source: dotfiles/margo/modes.conf
+    target: ~/.config/margo/modes.conf
   - source: dotfiles/margo/mlock.conf
     target: ~/.config/margo/mlock.conf
   - source: dotfiles/margo/mpower.toml
