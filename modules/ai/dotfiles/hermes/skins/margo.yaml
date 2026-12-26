@@ -13,13 +13,13 @@ colors:
   completion_menu_current_bg: '#44475a'
   completion_menu_meta_current_bg: '#44475a'
   selection_bg: '#44475a'
-  # Text: a cool grey, not white. banner_dim is a shade lighter because the banner prints
+  # Text: kitty's own foreground (Catppuccin Mocha), so answers match what is typed. banner_dim is a shade lighter because the banner prints
   # it with the terminal's faint attribute, which darkens it by a third
-  banner_text: '#bac2de'
-  ui_text: '#bac2de'
+  banner_text: '#a6adc8'
+  ui_text: '#a6adc8'
   banner_dim: '#c3cae4'
   ui_label: '#bac2de'
-  status_bar_text: '#bac2de'
+  status_bar_text: '#a6adc8'
   ui_thinking: '#9ba1ba'
   syntax_comment: '#9ba1ba'
   status_bar_dim: '#8d93ad'
