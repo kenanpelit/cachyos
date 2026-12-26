@@ -1,48 +1,108 @@
+# margo: the look of the margo desktop. The palette is mshell's "Margo" theme, each colour has one job,
+# and every text colour clears 4.5:1 on the terminal (#1e1e2e), the surface and the bars.
 name: margo
-description: Margo compositor palette — Dracula purple focus, cyan accents on
+description: Margo desktop. Purple focus, cyan names, pink tools, on the compositor's own surfaces
+
 colors:
+  # Surfaces: the desktop's own
   background: '#282a36'
-  ui_accent: '#bd93f9'
-  banner_accent: '#bd93f9'
-  ui_tool: '#ff79c6'
-  ui_thinking: '#9ba1ba'
-  banner_title: '#8be9fd'
-  ui_primary: '#8be9fd'
+  status_bar_bg: '#21222c'
+  voice_status_bg: '#21222c'
+  completion_menu_bg: '#21222c'
+  completion_menu_meta_bg: '#21222c'
+  completion_menu_current_bg: '#44475a'
+  completion_menu_meta_current_bg: '#44475a'
+  selection_bg: '#44475a'
+  # Text: a cool grey, not white. banner_dim is a shade lighter because the banner prints
+  # it with the terminal's faint attribute, which darkens it by a third
   banner_text: '#bac2de'
   ui_text: '#bac2de'
-  ui_label: '#abb2bf'
-  banner_dim: '#bac2de'
-  banner_border: '#44475a'
-  ui_border: '#44475a'
+  banner_dim: '#c3cae4'
+  ui_label: '#bac2de'
+  status_bar_text: '#bac2de'
+  ui_thinking: '#9ba1ba'
+  syntax_comment: '#9ba1ba'
+  status_bar_dim: '#8d93ad'
+  # Purple: focus, like the border of the focused window. Your prompt, Hermes' answer, and the
+  # status bar's gauges while all is well
+  ui_accent: '#bd93f9'
+  banner_accent: '#bd93f9'
+  prompt: '#bd93f9'
+  response_border: '#bd93f9'
+  status_bar_good: '#bd93f9'
+  # Cyan: names and titles
+  ui_primary: '#8be9fd'
+  banner_title: '#8be9fd'
+  session_label: '#8be9fd'
+  status_bar_strong: '#8be9fd'
+  shell_dollar: '#8be9fd'
+  # Pink: tools at work
+  ui_tool: '#ff79c6'
+  # Lines: the border of an unfocused window
+  banner_border: '#6272a4'
+  ui_border: '#6272a4'
+  input_rule: '#6272a4'
+  # The composer's rule and the banner's session id
+  session_border: '#9ba1ba'
+  # State: green, yellow, orange, red, in that order. In the status bar only when it needs a look
   ui_ok: '#50fa7b'
   ui_warn: '#ffb86c'
   ui_error: '#ff5555'
-  prompt: '#bd93f9'
-  input_rule: '#bd93f9'
-  response_border: '#6272a4'
-  status_bar_bg: '#21222c'
-  status_bar_text: '#bac2de'
-  status_bar_good: '#bd93f9'
-  status_bar_warn: '#ffb86c'
-  status_bar_bad: '#ff79c6'
+  status_bar_warn: '#f1fa8c'
+  status_bar_bad: '#ffb86c'
   status_bar_critical: '#ff5555'
-  session_label: '#8be9fd'
-  session_border: '#44475a'
-  syntax_string: '#f1fa8c'
-  syntax_number: '#bd93f9'
-  syntax_keyword: '#ff79c6'
-  syntax_comment: '#9ba1ba'
   diff_added: '#50fa7b'
   diff_removed: '#ff5555'
   diff_added_word: '#50fa7b'
   diff_removed_word: '#ff5555'
-  completion_menu_bg: '#21222c'
-  completion_menu_current_bg: '#44475a'
-  completion_menu_meta_bg: '#21222c'
-  status_bar_strong: '#8be9fd'
-  status_bar_dim: '#7f849c'
+  # Code
+  syntax_string: '#f1fa8c'
+  syntax_number: '#bd93f9'
+  syntax_keyword: '#ff79c6'
+
+spinner:
+  # margo's layout symbols, as the bar shows them
+  waiting_faces: ['[T]', '[S]', '[G]', '[M]', '[K]']
+  thinking_faces: ['[T]', '[S]', '[G]', '[M]', '[K]', '[CT]', '[DW]']
+  thinking_verbs:
+    - tiling
+    - tracking damage
+    - composing the frame
+    - swapping the master
+    - switching tags
+    - snapping to the grid
+    - waiting for vblank
+    - opening the scratchpad
+    - easing the animation
+
 branding:
   agent_name: Hermes Agent
+  welcome: 'Hermes on margo. Type your message or /help for commands.'
+  goodbye: 'See you on the next tag.'
+  response_label: ' 󰕭 Hermes '
   prompt_symbol: ❯
   help_header: (^_^)? Commands
+
 tool_prefix: ┊
+
+banner_logo: |-
+  [bold #bd93f9]███╗   ███╗ █████╗ ██████╗  ██████╗  ██████╗[/]
+  [bold #b3a4fa]████╗ ████║██╔══██╗██╔══██╗██╔════╝ ██╔═══██╗[/]
+  [bold #a9b5fb]██╔████╔██║███████║██████╔╝██║  ███╗██║   ██║[/]
+  [bold #9fc7fb]██║╚██╔╝██║██╔══██║██╔══██╗██║   ██║██║   ██║[/]
+  [bold #95d8fc]██║ ╚═╝ ██║██║  ██║██║  ██║╚██████╔╝╚██████╔╝[/]
+  [bold #8be9fd]╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝  ╚═════╝[/]
+
+banner_hero: |-
+  [#bd93f9]    █████ █████ █████ █████[/]
+  [#bd93f9]    █████ █████ █████ █████[/]
+  [#bd93f9]    █████ █████ █████ █████[/]
+  [#bd93f9]    █████ █████ █████ █████[/]
+  [#bd93f9]    █████ █████ █████ █████[/]
+  [#bd93f9]    █████ █████ █████ █████[/]
+  [#bd93f9]    █████ ▀▀▀▀▀ ▀▀▀▀▀ █████[/]
+  [#bd93f9]    █████[/] [#6272a4]███████████[/] [#bd93f9]█████[/]
+  [#bd93f9]    █████[/] [#6272a4]███████████[/] [#bd93f9]█████[/]
+  [#bd93f9]    █████[/] [#6272a4]███████████[/] [#bd93f9]█████[/]
+  [#bd93f9]    █████[/] [#6272a4]███████████[/] [#bd93f9]█████[/]
+  [#bd93f9]    █████[/] [#6272a4]███████████[/] [#bd93f9]█████[/]
