@@ -59,9 +59,9 @@ theme:
         enabled: true
   attributes:
     font:
-      primary: Maple Mono NF
-      secondary: Maple Mono NF
-      tertiary: Maple Mono NF
+      primary: Inter
+      secondary: Inter
+      tertiary: Inter
       monospace: Maple Mono NF
     sizing:
       radius_widget: 12
@@ -183,7 +183,7 @@ menus:
     minimum_width: 720
     maximum_height: 1080
   notification_menu:
-    minimum_width: 520
+    minimum_width: 540
     maximum_height: 1200
   screenshot_menu:
     position: Top
@@ -204,10 +204,10 @@ menus:
   vpn_menu:
     minimum_width: 540
   ai_menu:
-    minimum_width: 640
+    minimum_width: 720
     maximum_height: 1080
   agents_menu:
-    minimum_width: 640
+    minimum_width: 720
     maximum_height: 1920
   notes_menu:
     position: Top
@@ -227,28 +227,28 @@ menus:
     maximum_height: 0
   keep_awake_menu:
     position: Top
-    minimum_width: 450
+    minimum_width: 420
   weather_menu:
     position: Top
-    minimum_width: 680
+    minimum_width: 720
     maximum_height: 780
   twilight_menu:
     position: Top
     minimum_width: 540
   keybinds_menu:
-    minimum_width: 820
+    minimum_width: 720
     maximum_height: 1440
   alarmclock_menu:
     position: Top
   control_center_menu:
     maximum_height: 1080
   vpn_indicator_menu:
-    minimum_width: 480
+    minimum_width: 420
   translate_menu:
     maximum_height: 640
   media_player_menu:
     position: TopLeft
-    minimum_width: 460
+    minimum_width: 540
   mtune_menu:
     minimum_width: 420
   lyrics_menu:
