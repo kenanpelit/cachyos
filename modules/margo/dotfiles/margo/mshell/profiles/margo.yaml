@@ -216,6 +216,7 @@ menus:
     position: TopRight
   audio_dashboard_menu:
     position: TopRight
+    minimum_width: 480
   keep_awake_menu:
     position: Top
     minimum_width: 450
