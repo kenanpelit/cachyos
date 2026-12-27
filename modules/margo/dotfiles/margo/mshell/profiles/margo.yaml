@@ -59,9 +59,9 @@ theme:
         enabled: true
   attributes:
     font:
-      primary: Inter
-      secondary: Inter
-      tertiary: Inter
+      primary: Maple Mono NF
+      secondary: Maple Mono NF
+      tertiary: Maple Mono NF
       monospace: Maple Mono NF
     sizing:
       radius_widget: 12
