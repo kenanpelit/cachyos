@@ -73,7 +73,6 @@ readonly FZF_DIR="${CONFIG_DIR}/fzf"
 readonly DEFAULT_SESSION="KENP"
 readonly BACKUP_GLOB="tmux_backup_*.tar.gz"
 readonly HISTORY_LIMIT=100
-readonly SOCKET_DIR="/tmp/tmux-${UID}"
 SCRIPT_PATH="$(resolve_script_path)"
 TMUX_BIN="$(command -v tmux 2>/dev/null || true)"
 readonly SCRIPT_PATH TMUX_BIN
@@ -275,12 +274,12 @@ attach_or_switch() {
 	fi
 
 	if is_in_tmux; then
-		if ! tmux_cmd switch-client -t "$session_name" 2>/dev/null; then
+		if ! tmux_cmd switch-client -t "=$session_name" 2>/dev/null; then
 			error "Could not switch to session '$session_name'."
 			return 1
 		fi
 	else
-		if ! tmux_cmd attach-session -t "$session_name" 2>/dev/null; then
+		if ! tmux_cmd attach-session -t "=$session_name" 2>/dev/null; then
 			error "Could not attach to session '$session_name'."
 			return 1
 		fi
@@ -468,7 +467,7 @@ kill_session() {
 	fi
 
 	# Warn when we are inside this session
-	if is_in_tmux && [[ "$(tmux_cmd display-message -p '#S')" == "$session_name" ]]; then
+	if is_in_tmux && [[ "$(current_session_id)" == "$(session_id_of "$session_name")" ]]; then
 		warn "You are inside this session!"
 		read -p "End it anyway? (y/N): " -n 1 -r
 		echo
@@ -480,7 +479,7 @@ kill_session() {
 
 	# The server also holds every other session: a failure is reported, never
 	# answered by removing its sockets.
-	if tmux_cmd kill-session -t "$session_name" 2>/dev/null; then
+	if tmux_cmd kill-session -t "=$session_name" 2>/dev/null; then
 		success "Session '$session_name' ended"
 	else
 		error "Could not end session '$session_name'"
@@ -504,9 +503,9 @@ create_session() {
 		if ! is_in_tmux && tmux_cmd list-sessions 2>/dev/null | grep -q "^${session_name}: .* (attached)$"; then
 			warn "The session is attached elsewhere, creating a new window..."
 			local window_count
-			window_count=$(tmux_cmd list-windows -t "$session_name" 2>/dev/null | wc -l)
+			window_count=$(tmux_cmd list-windows -t "=$session_name" 2>/dev/null | wc -l)
 			debug "Windows: $window_count"
-			tmux_cmd new-window -t "$session_name" 2>/dev/null || warn "Could not create a new window"
+			tmux_cmd new-window -t "=$session_name:" 2>/dev/null || warn "Could not create a new window"
 		fi
 
 		attach_or_switch "$session_name"
@@ -520,7 +519,7 @@ create_session() {
 
 		# Apply the layout, if one was given
 		if [[ -n "$layout" ]]; then
-			create_layout "$session_name" "$layout"
+			create_layout "$(session_id_of "$session_name")" "$layout"
 		fi
 
 		success "Session created, attaching..."
@@ -574,67 +573,74 @@ open_session_in_terminal() {
 # LAYOUT FUNCTIONS
 #--------------------------------------
 
-# Create one of the tmux layouts
+# The id ($3) of the session this runs in. tmux sets no pane for a command run by
+# a key, only the "socket,pid,session" in $TMUX, and asking without a target
+# answers with whichever session was used last.
+current_session_id() {
+	local id=""
+	if [[ -n "${TMUX_PANE:-}" ]]; then
+		id="$(tmux_cmd display-message -p -t "$TMUX_PANE" '#{session_id}' 2>/dev/null || true)"
+	fi
+	if [[ -z "$id" && "${TMUX:-}" =~ ,([0-9]+)$ ]]; then
+		id="\$${BASH_REMATCH[1]}"
+	fi
+	[[ -n "$id" ]] && printf '%s\n' "$id"
+}
+
+# The id of the session called exactly $1. Unlike a name, an id is never taken
+# for a window.
+session_id_of() {
+	local id name
+	while IFS=' ' read -r id name; do
+		if [[ "$name" == "$1" ]]; then
+			printf '%s\n' "$id"
+			return 0
+		fi
+	done < <(tmux_cmd list-sessions -F '#{session_id} #{session_name}' 2>/dev/null)
+	return 1
+}
+
+# Open a layout in a new window of the session with the id $1
 create_layout() {
-	local session_name="$1"
+	local session_id="$1"
 	local layout_num="$2"
-	local shell_cmd="${SHELL:-/bin/zsh} -l"
 	# Directory the layout windows start in; can be set through the environment.
 	local cwd="${TM_LAYOUT_CWD:-$HOME}"
-	# Windows get no name: `-n` turns off tmux's automatic one (icon + directory).
-
-	if ! has_session_exact "$session_name"; then
-		error "No session named '$session_name'."
-		return 1
-	fi
-
-	info "Creating layout $layout_num in session '$session_name'..."
+	# One split per word: pane that is split, direction, size of the new pane.
+	# Panes count in the order they are made, the window's own is 0.
+	local splits focus
 
 	case "$layout_num" in
-	1)
-		# One pane (just a new window, no split)
-		tmux_try new-window -t "$session_name" -c "$cwd"
-		tmux_try select-pane -t 1
-		;;
-	2)
-		# Two panes (vertical split, 80%)
-		tmux_try new-window -t "$session_name" -c "$cwd"
-		tmux_try split-window -v -l 80% -c "$cwd"
-		tmux_try select-pane -t 2
-		;;
-	3)
-		# Three panes, L shape
-		tmux_try new-window -t "$session_name" -c "$cwd"
-		tmux_try split-window -h -l 80% -c "$cwd"
-		tmux_try select-pane -t 2
-		tmux_try split-window -v -l 85% -c "$cwd"
-		tmux_try select-pane -t 3
-		;;
-	4)
-		# Four panes, grid
-		tmux_try new-window -t "$session_name" -c "$cwd"
-		tmux_try split-window -h -l 80% -c "$cwd"
-		tmux_try split-window -v -l 80% -c "$cwd"
-		tmux_try select-pane -t 1
-		tmux_try split-window -v -l 80% -c "$cwd"
-		tmux_try select-pane -t 4
-		;;
-	5)
-		# Five panes
-		tmux_try new-window -t "$session_name" -c "$cwd"
-		tmux_try split-window -h -l 70% -c "$cwd"
-		tmux_try split-window -h -l 50% -c "$cwd"
-		tmux_try select-pane -t 1
-		tmux_try split-window -v -l 50% -c "$cwd"
-		tmux_try select-pane -t 2
-		tmux_try split-window -v -l 50% -c "$cwd"
-		tmux_try select-pane -t 5
-		;;
+	1) splits="" focus=0 ;;
+	2) splits="0:-v:80%" focus=1 ;;
+	3) splits="0:-h:80% 1:-v:85%" focus=2 ;;
+	4) splits="0:-h:80% 1:-v:80% 0:-v:80%" focus=2 ;;
+	5) splits="0:-h:70% 1:-h:50% 0:-v:50% 3:-v:50%" focus=2 ;;
 	*)
 		error "Invalid layout number: $layout_num (1 to 5)"
 		return 1
 		;;
 	esac
+
+	# Every pane is addressed by its id: its index moves with each split, and
+	# "the current pane" may be in another session. The window gets no name,
+	# since `-n` turns off tmux's automatic one (icon + directory).
+	local -a panes=()
+	local pane split from axis size
+	if ! pane="$(tmux_cmd new-window -t "$session_id:" -c "$cwd" -P -F '#{pane_id}')"; then
+		error "Could not open a window"
+		return 1
+	fi
+	panes+=("$pane")
+	for split in $splits; do
+		IFS=: read -r from axis size <<<"$split"
+		if ! pane="$(tmux_cmd split-window "$axis" -l "$size" -t "${panes[from]}" -c "$cwd" -P -F '#{pane_id}')"; then
+			error "Could not split the window"
+			return 1
+		fi
+		panes+=("$pane")
+	done
+	tmux_try select-pane -t "${panes[focus]}" || true
 
 	success "Layout $layout_num created"
 }
@@ -1502,7 +1508,7 @@ kenp_session_mode() {
 	# tm-stray-pane.log) it is logged first and then cleared, before anyone sees it.
 	local stray_log="${XDG_CACHE_HOME:-$HOME/.cache}/tm-stray-pane.log"
 	local stray
-	stray="$(tmux_cmd capture-pane -p -t "$session_name" 2>/dev/null)"
+	stray="$(tmux_cmd capture-pane -p -t "=$session_name:" 2>/dev/null)"
 	if [[ -n "$stray" ]]; then
 		{
 			printf '=== %s session=%s ===\n' "$(date '+%F %T')" "$session_name"
@@ -1510,7 +1516,7 @@ kenp_session_mode() {
 			printf -- '---\n'
 		} >>"$stray_log" 2>/dev/null
 	fi
-	tmux_cmd send-keys -t "$session_name" C-u 2>/dev/null || true
+	tmux_cmd send-keys -t "=$session_name:" C-u 2>/dev/null || true
 	attach_or_switch "$session_name"
 }
 
@@ -1947,7 +1953,12 @@ process_session_commands() {
 			error "A session name and a layout number are needed"
 			return 1
 		fi
-		create_layout "$1" "$2"
+		local target_id
+		if ! target_id="$(session_id_of "$1")"; then
+			error "No session named '$1'"
+			return 1
+		fi
+		create_layout "$target_id" "$2"
 		;;
 	"term" | "t")
 		if [[ -z "${1:-}" ]] || [[ -z "${2:-}" ]]; then
@@ -2156,12 +2167,13 @@ process_tmx_commands() {
 			return 1
 		fi
 
-		if ! is_in_tmux; then
+		local own_id
+		if ! is_in_tmux || ! own_id="$(current_session_id)"; then
 			error "Not inside a tmux session"
 			return 1
 		fi
 
-		create_layout "$(tmux_cmd display-message -p '#S')" "$1"
+		create_layout "$own_id" "$1"
 		;;
 		"")
 			local session_name
