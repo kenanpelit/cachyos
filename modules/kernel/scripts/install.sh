@@ -32,9 +32,17 @@ install_if_changed() {
   ${SUDO} install -m 644 "${src}" "${dst}"
 }
 
+# The modconf hook copies /etc/modprobe.d into the initramfs, and some of these
+# modules load from there: without a new image the old options stay in force.
+initramfs_stale=0
+install_modprobe() {
+  cmp -s "$1" "$2" || initramfs_stale=1
+  install_if_changed "$1" "$2"
+}
+
 install_if_changed "${MODS_SRC}" "${MODS_DST}"
-install_if_changed "${TP_SRC}" "${TP_DST}"
-install_if_changed "${BL_SRC}" "${BL_DST}"
+install_modprobe "${TP_SRC}" "${TP_DST}"
+install_modprobe "${BL_SRC}" "${BL_DST}"
 install_if_changed "${ZRAM_SRC}" "${ZRAM_DST}"
 install_if_changed "${SYSCTL_SRC}" "${SYSCTL_DST}"
 ${SUDO} rm -f "${I915_LEGACY_DST}"
@@ -153,3 +161,7 @@ apply_grub_cmdline() {
 }
 
 apply_grub_cmdline
+
+if [ "${initramfs_stale}" -eq 1 ] && command -v mkinitcpio >/dev/null 2>&1; then
+  ${SUDO} mkinitcpio -P
+fi
