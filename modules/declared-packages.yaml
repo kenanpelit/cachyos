@@ -5,7 +5,7 @@ packages:
 - arch-audit
 - auth-tarball-from-git
 - blueman
-- chatgpt-desktop-bin
+- chatgpt-desktop
 - chromium
 - cups
 - euphonica-git
