@@ -47,7 +47,6 @@ DIRS=(
   "Pictures"
   "Videos"
   "Work"
-  "Tmp"
 )
 
 # Explicit links: "source|target"
@@ -56,14 +55,12 @@ EXTRA_LINKS=(
   "/repo/archive/.backups|$HOME/.backups"
   "/repo/archive/.brave|$HOME/.brave"
   "/repo/archive/.chrome|$HOME/.chrome"
-  "/repo/archive/.eng|$HOME/.eng"
   "/repo/archive/.helium|$HOME/.helium"
   "/repo/archive/.kenp|$HOME/.kenp"
   "/repo/archive/.keep|$HOME/.keep"
-  "/repo/archive/.kod|$HOME/.kod"
   "/repo/archive/.mozilla|$HOME/.mozilla"
   "/repo/archive/.mullvad|$HOME/.mullvad"
-  "/repo/archive/Work/nil|$HOME/.nil"
+  "/repo/archive/Work/personal/nil|$HOME/.nil"
   "/repo/archive/.pass|$HOME/.pass"
   "/repo/archive/.passh|$HOME/.passh"
   "/others/tor|$HOME/.tor"

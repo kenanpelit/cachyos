@@ -173,19 +173,19 @@ preview_command = "bat --color=always ~/.config/sesh/sesh.toml"
 # ----- 4.5 Development -------------------------------------------------------
 [[session]]
 name            = "Projects 󱌢 "
-path            = "~/Work/projects"
+path            = "~/Work"
 startup_command = "tm tmx --layout 3"
-preview_command = "lsd -la --group-dirs=first ~/Work/projects"
+preview_command = "lsd -la --group-dirs=first ~/Work"
 
 [[session]]
 name            = "Kod 󰘧 "
-path            = "~/.kod"
+path            = "~/Work/kod"
 startup_command = "lsd -la --group-dirs=first"
-preview_command = "lsd -la --group-dirs=first ~/.kod"
+preview_command = "lsd -la --group-dirs=first ~/Work/kod"
 
 [[session]]
 name            = "Margo Kod 󰣇 "
-path            = "~/.kod/margo"
+path            = "~/Work/kod/margo"
 startup_command = "lsd -la --group-dirs=first"
 windows         = ["shell"]
 
@@ -315,19 +315,19 @@ path           = "/var/log"
 #    "<dir>/**" → recursive descendants (excluding the dir itself)
 # -----------------------------------------------------------------------------
 [[wildcard]]
-pattern         = "~/.kod/*"
+pattern         = "~/Work/kod/*"
 startup_command = "nvim ."
 preview_command = "lsd -la --group-dirs=first {}"
 windows         = ["git", "shell"]
 
 [[wildcard]]
-pattern         = "~/Work/projects/*"
+pattern         = "~/Work/clients/*"
 startup_command = "nvim ."
 preview_command = "lsd -la --group-dirs=first {}"
 windows         = ["git", "shell"]
 
 [[wildcard]]
-pattern         = "~/Work/projects/**"
+pattern         = "~/Work/clients/**"
 startup_command = "nvim ."
 preview_command = "lsd -la --group-dirs=first {}"
 windows         = ["git", "shell"]
