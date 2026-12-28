@@ -410,24 +410,6 @@ detect_terminal() {
 	fi
 }
 
-# Remove tmux socket files
-clean_sockets() {
-	warn "Removing socket files..."
-
-	if [[ -d "$SOCKET_DIR" ]]; then
-		for socket in "$SOCKET_DIR"/*; do
-			if [[ -S "$socket" ]]; then
-				rm -f "$socket" 2>/dev/null || true
-				debug "Socket removed: $socket"
-			fi
-		done
-	fi
-
-	tmux_cmd kill-server >/dev/null 2>&1 || true
-	sleep 1
-	success "Sockets removed"
-}
-
 # Check the tmux version
 check_tmux_version() {
 	local required_version="3.0"
@@ -496,17 +478,13 @@ kill_session() {
 		fi
 	fi
 
+	# The server also holds every other session: a failure is reported, never
+	# answered by removing its sockets.
 	if tmux_cmd kill-session -t "$session_name" 2>/dev/null; then
 		success "Session '$session_name' ended"
 	else
-		warn "Could not end it; trying again without the old sockets..."
-		clean_sockets
-		if tmux_cmd kill-session -t "$session_name" 2>/dev/null; then
-			success "Session '$session_name' ended (after removing the sockets)"
-		else
-			error "Could not end session '$session_name'"
-			return 1
-		fi
+		error "Could not end session '$session_name'"
+		return 1
 	fi
 }
 
@@ -536,13 +514,8 @@ create_session() {
 		info "Creating session '$session_name'..."
 
 		if ! tmux_cmd new-session -d -s "$session_name" 2>/dev/null; then
-			warn "Could not create the session; trying again without the old sockets..."
-			clean_sockets
-
-			if ! tmux_cmd new-session -d -s "$session_name" 2>/dev/null; then
-				error "Still could not create the session!"
-				return 1
-			fi
+			error "Could not create session '$session_name'"
+			return 1
 		fi
 
 		# Apply the layout, if one was given
@@ -1071,6 +1044,7 @@ BODY
 # Create example speed commands
 create_sample_speed_commands() {
 	local sample_dir="$FZF_DIR"
+	ensure_dir "$sample_dir" || return 1
 
 	info "Creating example speed commands: $sample_dir"
 
@@ -1251,6 +1225,7 @@ add_speed_command() {
 		return 1
 	fi
 
+	ensure_dir "$FZF_DIR" || return 1
 	local file="${FZF_DIR}/_${name}"
 
 	if [[ -f "$file" ]]; then
@@ -1354,15 +1329,22 @@ backup_config() {
 
 	info "Backing up the tmux configuration..."
 
-	if tar czf "$backup_path" -C "$HOME" \
-		".config/tmux" \
-		".cache/tmux-manager" 2>/dev/null; then
+	# From inside the directory: it may be a link into a dotfiles repository,
+	# and tar stores a link as a link. Plugin build output stays out.
+	local -a cache=()
+	[[ -d "$HOME/.cache/tmux-manager" ]] && cache=(-C "$HOME" ".cache/tmux-manager")
+
+	if tar czf "$backup_path" \
+		--transform 's,^\.\(/\|$\),.config/tmux\1,S' \
+		--exclude './plugins/*/target' \
+		-C "$HOME/.config/tmux/" . "${cache[@]}"; then
 		success "Backup created: $backup_path"
 
 		local size
 		size=$(du -h "$backup_path" | cut -f1)
 		info "Backup size: $size"
 	else
+		rm -f "$backup_path"
 		error "Could not create the backup"
 		return 1
 	fi
@@ -1420,7 +1402,7 @@ restore_config() {
 
 	info "Restoring the configuration..."
 
-	if tar xzf "$backup_path" -C "$HOME" 2>/dev/null; then
+	if tar xzf "$backup_path" --keep-directory-symlink -C "$HOME"; then
 		success "Configuration restored"
 	else
 		error "Could not restore the configuration"
