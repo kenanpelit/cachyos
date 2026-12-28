@@ -65,6 +65,7 @@ EXTRA_LINKS=(
   "/repo/archive/.passh|$HOME/.passh"
   "/others/tor|$HOME/.tor"
   "/repo/archive/.keyrings|$HOME/.local/share/keyrings"
+  "/repo/archive/.tmux|$HOME/.local/share/tmux"
   # Tool, agent and app homes (2026-11-13). Close the program before `create`:
   # its directory is skipped while a process has it open.
   "/repo/archive/.cachy|$HOME/.cachy"
