@@ -6,3 +6,5 @@ depends_on:
 dotfiles:
 - source: dotfiles/tmux
   target: ~/.config/tmux
+# scripts/tmux-setup.sh is for other machines, nothing to run here.
+post_install_hook: ''
