@@ -367,7 +367,7 @@ main "$@"
 exit
 # Data from here on. Never run: `exit` above; the here-document only keeps `bash -n` and shellcheck happy.
 : <<'#@@ EOF'
-#@@ PAYLOAD 2026-12-24, written by 'refresh': do not edit below
+#@@ PAYLOAD 2026-12-28, written by 'refresh': do not edit below
 #@@ PIN tpm https://github.com/tmux-plugins/tpm 99469c4a9b1ccf77fade25842dc7bafbc8ce9946 99469c4a
 #@@ PIN tmux-anka https://github.com/kenanpelit/tmux-anka.git 148b5c00b8bf5b53f597ef866d84e70b739ac333 v0.13.5
 #@@ PIN tmux-huma https://github.com/kenanpelit/tmux-huma.git 4adb8164dd6202eb5b8fbc24f4b96239f1109d19 4adb8164
@@ -636,8 +636,14 @@ bind x      if -F '#{m/r:^(zsh|bash|fish|sh)$,#{pane_current_command}}' { kill-p
 bind C-n    next-window
 bind C-p    previous-window
 bind Tab    run-shell "sesh last"
+# mtm comes with margo; the servers have its older brother tm (tmux-setup.sh).
+%if "#{==:#{host_short},hay}"
+bind c      run-shell -b "mtm session layout 1 >/dev/null 2>&1"
+bind 0      run-shell -b "mtm session layout 3 >/dev/null 2>&1"
+%else
 bind c      run-shell -b "~/.local/bin/tm tmx --layout 1 >/dev/null 2>&1"
 bind 0      run-shell -b "~/.local/bin/tm tmx --layout 3 >/dev/null 2>&1"
+%endif
 
 # Pane number indicator (Turkish keyboard 'ü')
 bind -T prefix ü display-panes -d 0
@@ -761,16 +767,22 @@ bind w choose-tree -Zw -F '#{?pane_format,#{E:@tree_pane},#{?window_format,#{E:@
 # In the menu: O cycles the sort field, r reverses.
 bind s choose-tree -Zs -O name
 
-# ── Popups (anote / tm / large terminal)
+# ── Popups (anote / mtm / large terminal)
 bind 'e' display-popup -w 80% -h 75% -E "~/.local/bin/anote -t"
 bind 'E' display-popup -w 80% -h 75% -E "~/.local/bin/anote -M"
 bind 'i' display-popup -w 80% -h 75% -E "~/.local/bin/anote -S"
 # These four used to be root-table Alt-m/h/b/k, which stole the keys from every
 # app (Alt-b is backward-word in zsh/readline, Alt-h/k are common nvim maps).
 bind 'N' display-popup -w 80% -h 75% -E "~/.local/bin/anote"
+%if "#{==:#{host_short},hay}"
+bind 'B' display-popup -w 60% -h 60% -E "mtm buffer"
+bind 'V' display-popup -w 60% -h 60% -E "mtm clip"
+bind 'G' display-popup -w 60% -h 60% -E "mtm speed"
+%else
 bind 'B' display-popup -w 60% -h 60% -E "~/.local/bin/tm buffer"
 bind 'V' display-popup -w 60% -h 60% -E "~/.local/bin/tm clip"
 bind 'G' display-popup -w 60% -h 60% -E "~/.local/bin/tm speed"
+%endif
 bind T display-popup -E -d "#{pane_current_path}" -w 80% -h 80%
 
 # ── Session: new / rename / sesh switcher
@@ -1032,8 +1044,8 @@ run '~/.config/tmux/plugins/tpm/tpm'
    prefix + g        Switch to session by name (anka)
 
  WINDOW
-   prefix + c        New window (tm tmx layout 1)
-   prefix + 0        New window (tm tmx layout 3, multi-pane)
+   prefix + c        New window
+   prefix + 0        New window with three panes
    prefix + 1-9      Switch to window N
    prefix + Ctrl-n   Next window
    prefix + Ctrl-p   Previous window
@@ -1095,9 +1107,9 @@ run '~/.config/tmux/plugins/tpm/tpm'
    prefix + N        Anote: everything (on hay only)
    prefix + T        Large terminal popup (current directory)
    prefix + Shift-Tab Floating pane (persistent, bottom-centre; tmux 3.8)
-   prefix + B        tm buffer
-   prefix + V        tm clip
-   prefix + G        tm speed
+   prefix + B        Pick a tmux buffer
+   prefix + V        Clipboard history
+   prefix + G        Speed commands
    Alt-?             Live keybinding dump
 
  PLUGIN BINDINGS
@@ -1526,24 +1538,6 @@ detect_terminal() {
 	fi
 }
 
-# Remove tmux socket files
-clean_sockets() {
-	warn "Removing socket files..."
-
-	if [[ -d "$SOCKET_DIR" ]]; then
-		for socket in "$SOCKET_DIR"/*; do
-			if [[ -S "$socket" ]]; then
-				rm -f "$socket" 2>/dev/null || true
-				debug "Socket removed: $socket"
-			fi
-		done
-	fi
-
-	tmux_cmd kill-server >/dev/null 2>&1 || true
-	sleep 1
-	success "Sockets removed"
-}
-
 # Check the tmux version
 check_tmux_version() {
 	local required_version="3.0"
@@ -1612,17 +1606,13 @@ kill_session() {
 		fi
 	fi
 
+	# The server also holds every other session: a failure is reported, never
+	# answered by removing its sockets.
 	if tmux_cmd kill-session -t "$session_name" 2>/dev/null; then
 		success "Session '$session_name' ended"
 	else
-		warn "Could not end it; trying again without the old sockets..."
-		clean_sockets
-		if tmux_cmd kill-session -t "$session_name" 2>/dev/null; then
-			success "Session '$session_name' ended (after removing the sockets)"
-		else
-			error "Could not end session '$session_name'"
-			return 1
-		fi
+		error "Could not end session '$session_name'"
+		return 1
 	fi
 }
 
@@ -1652,13 +1642,8 @@ create_session() {
 		info "Creating session '$session_name'..."
 
 		if ! tmux_cmd new-session -d -s "$session_name" 2>/dev/null; then
-			warn "Could not create the session; trying again without the old sockets..."
-			clean_sockets
-
-			if ! tmux_cmd new-session -d -s "$session_name" 2>/dev/null; then
-				error "Still could not create the session!"
-				return 1
-			fi
+			error "Could not create session '$session_name'"
+			return 1
 		fi
 
 		# Apply the layout, if one was given
@@ -2187,6 +2172,7 @@ BODY
 # Create example speed commands
 create_sample_speed_commands() {
 	local sample_dir="$FZF_DIR"
+	ensure_dir "$sample_dir" || return 1
 
 	info "Creating example speed commands: $sample_dir"
 
@@ -2367,6 +2353,7 @@ add_speed_command() {
 		return 1
 	fi
 
+	ensure_dir "$FZF_DIR" || return 1
 	local file="${FZF_DIR}/_${name}"
 
 	if [[ -f "$file" ]]; then
@@ -2470,15 +2457,22 @@ backup_config() {
 
 	info "Backing up the tmux configuration..."
 
-	if tar czf "$backup_path" -C "$HOME" \
-		".config/tmux" \
-		".cache/tmux-manager" 2>/dev/null; then
+	# From inside the directory: it may be a link into a dotfiles repository,
+	# and tar stores a link as a link. Plugin build output stays out.
+	local -a cache=()
+	[[ -d "$HOME/.cache/tmux-manager" ]] && cache=(-C "$HOME" ".cache/tmux-manager")
+
+	if tar czf "$backup_path" \
+		--transform 's,^\.\(/\|$\),.config/tmux\1,S' \
+		--exclude './plugins/*/target' \
+		-C "$HOME/.config/tmux/" . "${cache[@]}"; then
 		success "Backup created: $backup_path"
 
 		local size
 		size=$(du -h "$backup_path" | cut -f1)
 		info "Backup size: $size"
 	else
+		rm -f "$backup_path"
 		error "Could not create the backup"
 		return 1
 	fi
@@ -2536,7 +2530,7 @@ restore_config() {
 
 	info "Restoring the configuration..."
 
-	if tar xzf "$backup_path" -C "$HOME" 2>/dev/null; then
+	if tar xzf "$backup_path" --keep-directory-symlink -C "$HOME"; then
 		success "Configuration restored"
 	else
 		error "Could not restore the configuration"

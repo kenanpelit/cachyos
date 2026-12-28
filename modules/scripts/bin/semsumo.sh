@@ -94,8 +94,8 @@ declare -A DAILY_PROFILES=(
 
 # Terminal Applications - UPDATED
 declare -A TERMINALS=(
-  ["kkenp"]="kitty|--class TmuxKenp -T Tmux --override background_opacity=1.0 -e tm|2|secure|1|false"
-  ["mkenp"]="kitty|--class TmuxKenp -T Tmux --override background_opacity=1.0 -e tm|2|secure|1|false"
+  ["kkenp"]="kitty|--class TmuxKenp -T Tmux --override background_opacity=1.0 -e mtm|2|secure|1|false"
+  ["mkenp"]="kitty|--class TmuxKenp -T Tmux --override background_opacity=1.0 -e mtm|2|secure|1|false"
   ["kitty-single"]="kitty|--class kitty -T kitty --single-instance|2|secure|1|false"
   ["rmpc"]="kitty|--class rmpc -T rmpc -e rmpc|0|secure|1|false"
 )

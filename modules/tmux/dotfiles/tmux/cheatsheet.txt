@@ -19,8 +19,8 @@
    prefix + g        Switch to session by name (anka)
 
  WINDOW
-   prefix + c        New window (tm tmx layout 1)
-   prefix + 0        New window (tm tmx layout 3, multi-pane)
+   prefix + c        New window
+   prefix + 0        New window with three panes
    prefix + 1-9      Switch to window N
    prefix + Ctrl-n   Next window
    prefix + Ctrl-p   Previous window
@@ -82,9 +82,9 @@
    prefix + N        Anote: everything (on hay only)
    prefix + T        Large terminal popup (current directory)
    prefix + Shift-Tab Floating pane (persistent, bottom-centre; tmux 3.8)
-   prefix + B        tm buffer
-   prefix + V        tm clip
-   prefix + G        tm speed
+   prefix + B        Pick a tmux buffer
+   prefix + V        Clipboard history
+   prefix + G        Speed commands
    Alt-?             Live keybinding dump
 
  PLUGIN BINDINGS

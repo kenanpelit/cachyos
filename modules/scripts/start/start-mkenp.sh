@@ -23,7 +23,7 @@ readonly VPN_MODE="secure"
 readonly FULLSCREEN=false
 readonly WAIT_TIME=1
 readonly COMMAND="kitty"
-readonly ARGS_STR="--class TmuxKenp -T Tmux --override background_opacity=1.0 -e tm"
+readonly ARGS_STR="--class TmuxKenp -T Tmux --override background_opacity=1.0 -e mtm"
 readonly STATE_DIR="/run/user/1000/semsumo"
 
 # Detect window manager (margo or generic Wayland)

@@ -55,7 +55,7 @@ startup_command = "ssh terminal -t 'byobu has -t kenan || byobu new-session -d -
 [[session]]
 name            = "SSH Hub 󰢹 "
 path            = "~/"
-startup_command = "tm tmx --layout 1"
+startup_command = "mtm session layout 1"
 
 # ----- 4.2 System & Monitoring (interactive only) ----------------------------
 [[session]]
@@ -174,7 +174,7 @@ preview_command = "bat --color=always ~/.config/sesh/sesh.toml"
 [[session]]
 name            = "Projects 󱌢 "
 path            = "~/Work"
-startup_command = "tm tmx --layout 3"
+startup_command = "mtm session layout 3"
 preview_command = "lsd -la --group-dirs=first ~/Work"
 
 [[session]]
