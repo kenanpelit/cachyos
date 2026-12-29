@@ -431,7 +431,7 @@ These scripts are located in `modules/scripts/bin` and are symlinked to `~/.loca
 ---
 
 ### 📂 `skt`
-**Description:** skt - ssh to a server and land in a tmux session there: attach if it exists, create it if not.
+**Description:** skt - ssh to a server and into its tmux session: the short name of `turna ssh`.
 
 **Usage:** `skt`
 

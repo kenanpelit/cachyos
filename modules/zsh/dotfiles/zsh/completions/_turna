@@ -1,0 +1,83 @@
+#compdef turna skt
+
+# Completion for turna and skt (`turna ssh`) - servers from ~/.ssh/config, then the sessions used on that server; ssh's letters
+# for way and tunnels. turna itself also knows the entries of hosts.toml and its commands.
+
+_turna_hosts() {
+  local -a hosts
+  compset -P '*@' # user@
+  hosts=(${(f)"$(turna __complete hosts 2>/dev/null)"})
+  _describe -t hosts 'server' hosts
+}
+
+_turna_names() {
+  local -a names
+  names=(${(f)"$(turna __complete names 2>/dev/null)"})
+  _describe -t names 'entry' names
+}
+
+_turna_ssh() {
+  local curcontext="$curcontext" state line
+  local -a sessions
+
+  _arguments -C -s \
+    '(-l -N -t)-s[pick one of the sessions there]' \
+    '(-s -N -t)-l[list the sessions there]' \
+    '-b[the shared tmux/byobu]' \
+    '--plain[no session, only a login]' \
+    '-J+[through this host first]:jump host:_turna_hosts' \
+    '-p+[ssh port]:port: ' \
+    '*-L+[port here → on the server]:8787, cn04\:8787 or 8787\:cn04\:49171: ' \
+    '*-D+[SOCKS proxy]:port (4999): ' \
+    '*-R+[port on the server → here]:8080\:80: ' \
+    '-N[no session, only the tunnel]' \
+    '-m+[describe the tunnel]:description: ' \
+    '-t[tunnels: open and used before]' \
+    '(- *)-h[help]' \
+    '1: :->host' \
+    '2: :->session' && return 0
+
+  case $state in
+    host) _turna_hosts ;;
+    session)
+      sessions=(${(f)"$(turna __complete sessions "$line[1]" 2>/dev/null)"})
+      _describe -t sessions 'session' sessions ;;
+  esac
+}
+
+_turna() {
+  local -a cmds
+  if [[ $service == skt || ( CURRENT -gt 2 && $words[2] == -* ) ]]; then
+    _turna_ssh
+    return
+  fi
+  if (( CURRENT == 2 )); then
+    if [[ $words[2] == -* ]]; then _turna_ssh; return; fi
+    if [[ $words[2] == *@* ]]; then _turna_hosts; return; fi
+    cmds=(
+      'ssh:connect in this terminal, with letters of ssh'
+      'tunnels:the open tunnels and those used before'
+      'list:print every entry'
+      'show:what an entry does, without doing it'
+      'add:add a server to hosts.toml'
+      'edit:edit hosts.toml or a command'
+      'check:look for mistakes'
+    )
+    _describe -t commands 'command' cmds
+    _turna_names
+    return
+  fi
+  case $words[2] in
+    ssh) shift words; (( CURRENT-- )); _turna_ssh ;;
+    show | edit | open) (( CURRENT == 3 )) && _turna_names ;;
+    add)
+      if (( CURRENT == 4 )); then _turna_hosts; else
+        _arguments '--vpn[VPN to bring up first]:kind/name: ' '--title[tmux window]:title: ' '--session[session there]:name: ' \
+          '--layout[how the window is divided]:layout:(single two three quad)' '--options[letters of ssh]:options: '
+      fi ;;
+    tunnels | list | check) ;;
+    *) _turna_ssh ;; # turna NAME SESSION -L ...
+  esac
+}
+
+_turna "$@"
