@@ -17,6 +17,8 @@
 # this script never touches.
 # Where this account also runs byobu (which is a tmux), or with --own-server: the config becomes kenan.conf, which plain
 # tmux and byobu do not read, and the command `kt` starts it on a tmux server of its own. The others notice nothing.
+# Where the distribution's tmux is too old, a new one is built from source (a C compiler and make, a minute or two) into
+# ~/.local/lib/tmux. Only `kt` uses it: the tmux of the system, byobu and their open sessions stay as they are.
 # Not inside: notes (anote), sesh sessions and the fzf launchers. They are personal and stay where they are.
 set -euo pipefail
 
@@ -28,6 +30,14 @@ MIN_FZF=0.53 # older ones are replaced by the version below, in ~/.local/bin
 FZF_VERSION=0.76.0
 FZF_TMUX_SHA256=c4f40653bd1e22e744b3c8bdd77a113695e873c0387442e28df5dfb90b4327bc
 SESH_VERSION=2.39.0
+# Our own build, where the distribution's tmux is older than MIN_TMUX: name, sha256, address.
+TMUX_VERSION=3.8a
+OWN_TMUX=$HOME/.local/lib/tmux # the directory has nothing but tmux in it, `kt` puts it into PATH
+SOURCES=(
+	"ncurses-6.6 355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11 https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz"
+	"libevent-2.1.13-stable f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c https://github.com/libevent/libevent/releases/download/release-2.1.13-stable/libevent-2.1.13-stable.tar.gz"
+	"tmux-$TMUX_VERSION fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9 https://github.com/tmux/tmux/releases/download/$TMUX_VERSION/tmux-$TMUX_VERSION.tar.gz"
+)
 # What `refresh` embeds: mode, path below $HOME.
 EMBED=(
 	"644 .config/tmux/tmux.conf"
@@ -112,6 +122,63 @@ link_name() {
 	mkdir -p "$BIN" && ln -sf "$(command -v "${1#*:}")" "$BIN/${1%:*}" && ok "${1%:*} → ${1#*:}"
 }
 
+# ── A tmux of our own, where the one of the distribution is too old ──────────
+build_tmux() ( # in the current directory; ncurses and libevent go into the program, so no -dev packages are needed
+	local s name sum url lib=$PWD/lib jobs
+	jobs=$(nproc 2>/dev/null || echo 2)
+	((jobs <= 4)) || jobs=4 # other people work on these machines
+	mk() { nice make -s -j"$jobs" "$@"; }
+	for s in "${SOURCES[@]}"; do
+		read -r name sum url <<<"$s"
+		curl -fsSL -o "$name.tar.gz" "$url" && [[ $(sha256sum <"$name.tar.gz") == "$sum "* ]] || { echo "$name: download or checksum failed"; return 1; }
+		tar -xzf "$name.tar.gz" && mv "$name" "${name%%-*}" || return 1
+	done
+	unset CFLAGS CPPFLAGS LDFLAGS LIBS PKG_CONFIG_PATH
+	# The terminal descriptions of the system, in every place a distribution keeps them.
+	(cd ncurses && ./configure -q --prefix="$lib" --enable-widec --without-shared --without-debug --without-ada --without-cxx \
+		--without-cxx-binding --without-manpages --without-tests --without-progs --disable-db-install \
+		--with-default-terminfo-dir=/usr/share/terminfo \
+		--with-terminfo-dirs=/etc/terminfo:/lib/terminfo:/usr/lib/terminfo:/usr/share/terminfo && mk && mk install) &&
+		(cd libevent && ./configure -q --prefix="$lib" --disable-shared --disable-openssl --disable-samples \
+			--disable-libevent-regress && mk && mk install) &&
+		# The release brings the parser that yacc would write; configure only wants to see some yacc.
+		(cd tmux && touch cmd-parse.c && YACC=true ./configure -q LIBEVENT_CORE_CFLAGS="-I$lib/include" LIBEVENT_CORE_LIBS="$(ls "$lib"/lib*/libevent_core.a)" \
+			LIBTINFO_CFLAGS="-I$lib/include -I$lib/include/ncursesw" LIBTINFO_LIBS="$(ls "$lib"/lib*/libncursesw.a)" && mk)
+)
+compiles() { # a program that needs the C library
+	local o rc=0
+	have cc || have gcc || return 1
+	o=$(mktemp) && echo 'int main(void){return puts("")<0;}' | "$(command -v cc || command -v gcc)" -include stdio.h -x c -o "$o" - >/dev/null 2>&1 || rc=1
+	rm -f "$o"
+	return $rc
+}
+own_tmux() { # build it, or use the one built before
+	local v dir c log
+	v=$("$OWN_TMUX/tmux" -V 2>/dev/null | awk '{print $2}') || true
+	OWN=1 # whatever else runs here keeps the tmux it knows
+	if [[ $v == "$TMUX_VERSION" ]]; then PATH=$OWN_TMUX:$PATH && ok "tmux $v of our own ($OWN_TMUX), for kt"; return; fi
+	if [[ -n $DRY ]]; then warn "tmux $(tmux_version) is too old, $TMUX_VERSION would be built for kt"; return; fi
+	# gcc alone is not enough: without the headers of the C library it cannot build anything.
+	for c in make gcc "$([[ $(manager) == apt-get ]] && echo libc6-dev || echo glibc-devel)"; do
+		if [[ $c == make ]]; then ! have make || continue; else ! compiles || break; fi
+		if [[ -n $PACKAGES ]] && pkg_install "$c"; then ok "$c installed"; fi
+	done
+	have make && compiles || die "tmux $(tmux_version) is too old, and building a new one needs a C compiler and make"
+	# Not in /tmp, where servers often forbid running programs.
+	mkdir -p "$HOME/.local/state/tmux" && dir=$(mktemp -d "$HOME/.local/state/tmux/build.XXXXXX") && log=$HOME/.local/state/tmux/build.log
+	printf '  … tmux %s is too old, building %s (a minute or two)\n' "$(tmux_version)" "$TMUX_VERSION"
+	if (cd "$dir" && build_tmux) >|"$log" 2>&1 && v=$("$dir/tmux/tmux" -V 2>>"$log") && [[ $v == "tmux $TMUX_VERSION" ]]; then
+		mkdir -p "$OWN_TMUX" && install -m755 "$dir/tmux/tmux" "$OWN_TMUX/.tmux.new" && mv -f "$OWN_TMUX/.tmux.new" "$OWN_TMUX/tmux"
+		rm -rf "$dir" "$log"
+	else
+		rm -rf "$dir"
+		tail -n 15 "$log" >&2
+		die "could not build tmux, all of it: $log"
+	fi
+	PATH=$OWN_TMUX:$PATH
+	ok "tmux $TMUX_VERSION built ($OWN_TMUX), for kt; $(command -v -p tmux || echo "the system's tmux") is unchanged"
+}
+
 # ── Single binaries from their GitHub release, checksum verified ─────────────
 release_binary() { # name, url of the release, asset, checksum file
 	local tmp rc=0
@@ -166,6 +233,7 @@ kt() {
 #!/usr/bin/env bash
 # kt [session] - Kenan's tmux on a server of its own (socket "kenan"), next to the byobu others use here.
 # kt ls | kill-session ... | kill-server - these go to that server too. Written by tmux-setup.sh.
+[[ ! -x $HOME/.local/lib/tmux/tmux ]] || PATH=$HOME/.local/lib/tmux:$PATH # built where the system's tmux is too old
 t=(tmux -L kenan -f "$HOME/.config/tmux/kenan.conf")
 case ${1:-} in ls | kill-session | kill-server) exec "${t[@]}" "$@" ;; esac
 case ${TMUX:-} in */kenan,*) exec tmux switch-client -t "=${1:-main}" ;; esac
@@ -274,7 +342,7 @@ install_all() {
 	step "Packages"
 	packages
 	if ! have tmux; then [[ -n $DRY ]] || die "tmux is not installed"
-	elif ! at_least "$(tmux_version)" $MIN_TMUX; then die "tmux $(tmux_version) is too old, $MIN_TMUX or later is needed"; fi
+	elif ! at_least "$(tmux_version)" $MIN_TMUX; then own_tmux; fi
 	step "Helper programs"
 	tools
 	step "Config files"
@@ -289,14 +357,14 @@ install_all() {
 	[[ ! -d $BACKUP ]] || printf '  Old files: %s\n  To go back: cp -a %q/. ~/\n' "$BACKUP" "$BACKUP"
 	if [[ -n $OWN ]]; then
 		echo "  Start: kt    Keys: Ctrl-a ?"
-		echo "  byobu is here too: its commands, plain tmux and the open sessions are untouched."
+		echo "  Plain tmux, byobu and their open sessions are untouched, and do not have this setup."
 	elif tmux ls >/dev/null 2>&1; then echo "  To load it into the running tmux: tmux source-file ~/.config/tmux/tmux.conf"; else echo "  Start: tmux    Keys: Ctrl-a ?"; fi
 }
 
 check() {
 	step "State"
 	if have tmux; then
-		if at_least "$(tmux_version)" $MIN_TMUX; then ok "tmux $(tmux_version)"; else warn "tmux $(tmux_version) is too old, $MIN_TMUX or later is needed"; fi
+		if at_least "$(tmux_version)" $MIN_TMUX; then ok "tmux $(tmux_version)"; else DRY=1 own_tmux; fi
 	fi
 	DRY=1
 	[[ ! -L $CONF ]] || { ok "$CONF → $(readlink -f "$CONF"), managed from elsewhere"; return; }
