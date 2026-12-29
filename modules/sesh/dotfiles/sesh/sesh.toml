@@ -210,7 +210,7 @@ preview_command = "lsd -la --group-dirs=first /repo/tor"
 #  Each session uses a `*-podman-up` helper that splits the current window into
 #  3 panes: container live log (left) · stop command (right top) · ssh+byobu
 #  (right bottom). Stop/ssh are pre-typed without Enter so you confirm before
-#  firing. Mirrors the layout from fzf/_ssh_*_podman scripts.
+#  firing. turna builds the same layout in a window (~/.config/turna/hosts.toml).
 [[session]]
 name            = "BMC Podman 󰗀 "
 path            = "~/.podman/vpn"

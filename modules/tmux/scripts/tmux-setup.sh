@@ -367,7 +367,7 @@ main "$@"
 exit
 # Data from here on. Never run: `exit` above; the here-document only keeps `bash -n` and shellcheck happy.
 : <<'#@@ EOF'
-#@@ PAYLOAD 2026-12-28, written by 'refresh': do not edit below
+#@@ PAYLOAD 2026-12-29, written by 'refresh': do not edit below
 #@@ PIN tpm https://github.com/tmux-plugins/tpm 99469c4a9b1ccf77fade25842dc7bafbc8ce9946 99469c4a
 #@@ PIN tmux-anka https://github.com/kenanpelit/tmux-anka.git 148b5c00b8bf5b53f597ef866d84e70b739ac333 v0.13.5
 #@@ PIN tmux-huma https://github.com/kenanpelit/tmux-huma.git 4adb8164dd6202eb5b8fbc24f4b96239f1109d19 4adb8164
@@ -777,7 +777,8 @@ bind 'N' display-popup -w 80% -h 75% -E "~/.local/bin/anote"
 %if "#{==:#{host_short},hay}"
 bind 'B' display-popup -w 60% -h 60% -E "mtm buffer"
 bind 'V' display-popup -w 60% -h 60% -E "mtm clip"
-bind 'G' display-popup -w 60% -h 60% -E "mtm speed"
+# turna: servers, VPNs and commands (~/.config/turna); the servers have tm speed.
+bind 'G' display-popup -w 80% -h 75% -E "turna"
 %else
 bind 'B' display-popup -w 60% -h 60% -E "~/.local/bin/tm buffer"
 bind 'V' display-popup -w 60% -h 60% -E "~/.local/bin/tm clip"
@@ -1109,7 +1110,7 @@ run '~/.config/tmux/plugins/tpm/tpm'
    prefix + Shift-Tab Floating pane (persistent, bottom-centre; tmux 3.8)
    prefix + B        Pick a tmux buffer
    prefix + V        Clipboard history
-   prefix + G        Speed commands
+   prefix + G        turna: servers, VPNs, commands (tm speed on the servers)
    Alt-?             Live keybinding dump
 
  PLUGIN BINDINGS

@@ -3,7 +3,7 @@
 # name    : ipwebtv
 # desc    : Browse and play IPTV channels with mpv via fzf: favorites, recent,
 #           Turkish, English, news and sports collections
-# usage   : ipwebtv   (also in tm speed / Ctrl+a G, and the sesh "ipwebtv" session)
+# usage   : ipwebtv   (also in turna / Ctrl+a G, and the sesh "ipwebtv" session)
 # deps    : fzf, mpv, wget, awk, coreutils, util-linux, m3u2csv
 # author  : Kenan Pelit  (orig: gotbletu)
 # ref     : https://github.com/iptv-org/iptv
