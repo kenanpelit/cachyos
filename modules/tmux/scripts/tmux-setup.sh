@@ -226,7 +226,10 @@ tools() {
 # ── A server of its own, where others use the same account with byobu ─────────
 OWN_CONF=.config/tmux/kenan.conf
 own_server() {
-	[[ -n $OWN || -e $HOME/$OWN_CONF || -d $HOME/.byobu ]] || [[ $(tmux display-message -p '#{config_files}' 2>/dev/null) == *byobu* ]]
+	[[ -z $OWN && ! -e $HOME/$OWN_CONF && ! -d $HOME/.byobu ]] || return 0
+	# A newer byobu keeps its files here. Where this setup already is the account's plain tmux, it stays that.
+	[[ ! -d ${XDG_CONFIG_HOME:-$HOME/.config}/byobu ]] || grep -qs 'github.com/kenanpelit' "$CONF/tmux.conf" || return 0
+	[[ $(tmux display-message -p '#{config_files}' 2>/dev/null) == *byobu* ]]
 }
 kt() {
 	cat <<'E'
