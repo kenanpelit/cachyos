@@ -84,7 +84,7 @@
    prefix + Shift-Tab Floating pane (persistent, bottom-centre; tmux 3.8)
    prefix + B        Pick a tmux buffer
    prefix + V        Clipboard history
-   prefix + G        turna: servers, VPNs, tunnels, commands (tm speed on the servers)
+   prefix + G        turna: servers, VPNs, tunnels, commands (on hay only)
    Alt-?             Live keybinding dump
 
  PLUGIN BINDINGS

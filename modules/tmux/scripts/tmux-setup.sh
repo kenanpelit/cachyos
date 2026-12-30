@@ -435,7 +435,7 @@ main "$@"
 exit
 # Data from here on. Never run: `exit` above; the here-document only keeps `bash -n` and shellcheck happy.
 : <<'#@@ EOF'
-#@@ PAYLOAD 2026-12-29, written by 'refresh': do not edit below
+#@@ PAYLOAD 2026-12-30, written by 'refresh': do not edit below
 #@@ PIN tpm https://github.com/tmux-plugins/tpm 99469c4a9b1ccf77fade25842dc7bafbc8ce9946 99469c4a
 #@@ PIN tmux-anka https://github.com/kenanpelit/tmux-anka.git 148b5c00b8bf5b53f597ef866d84e70b739ac333 v0.13.5
 #@@ PIN tmux-huma https://github.com/kenanpelit/tmux-huma.git 4adb8164dd6202eb5b8fbc24f4b96239f1109d19 4adb8164
@@ -845,12 +845,11 @@ bind 'N' display-popup -w 80% -h 75% -E "~/.local/bin/anote"
 %if "#{==:#{host_short},hay}"
 bind 'B' display-popup -w 60% -h 60% -E "mtm buffer"
 bind 'V' display-popup -w 60% -h 60% -E "mtm clip"
-# turna: servers, VPNs and commands (~/.config/turna); the servers have tm speed.
+# turna: servers, VPNs and commands (~/.config/turna); not on the servers.
 bind 'G' display-popup -w 80% -h 75% -E "turna"
 %else
 bind 'B' display-popup -w 60% -h 60% -E "~/.local/bin/tm buffer"
 bind 'V' display-popup -w 60% -h 60% -E "~/.local/bin/tm clip"
-bind 'G' display-popup -w 60% -h 60% -E "~/.local/bin/tm speed"
 %endif
 bind T display-popup -E -d "#{pane_current_path}" -w 80% -h 80%
 
@@ -1078,6 +1077,8 @@ unbind e
 unbind N
 bind E select-layout -E
 bind i display-message
+# G was `tm speed` here once: a running server drops the key at the next reload.
+unbind G
 %endif
 
 # Settings of one machine only, if it has any (tmux-setup.sh never touches the file), e.g.
@@ -1178,7 +1179,7 @@ run '~/.config/tmux/plugins/tpm/tpm'
    prefix + Shift-Tab Floating pane (persistent, bottom-centre; tmux 3.8)
    prefix + B        Pick a tmux buffer
    prefix + V        Clipboard history
-   prefix + G        turna: servers, VPNs, commands (tm speed on the servers)
+   prefix + G        turna: servers, VPNs, tunnels, commands (on hay only)
    Alt-?             Live keybinding dump
 
  PLUGIN BINDINGS
