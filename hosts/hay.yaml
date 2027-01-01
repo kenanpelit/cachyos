@@ -78,7 +78,7 @@ enabled_modules:
 - ai
 - xdg-mimes
 - english
-- voca
+#- voca
 packages: []
 exclude: []
 additional_packages: []
