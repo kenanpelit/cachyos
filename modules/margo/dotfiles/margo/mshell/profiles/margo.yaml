@@ -479,7 +479,7 @@ audio:
   hide_hdmi_outputs: true
   restore_volume_on_start: true
   default_output_volume: 30
-  default_input_volume: 5
+  default_input_volume: 50
 control_center:
   mirror: true
   hotspot: true
