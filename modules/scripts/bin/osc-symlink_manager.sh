@@ -80,6 +80,8 @@ EXTRA_LINKS=(
   "/repo/archive/.x2go|$HOME/.x2go"
   "/repo/archive/.x2goclient|$HOME/.x2goclient"
   "/repo/archive/.mshell|$HOME/.local/share/mshell"
+  # mdikte: its whisper program and models, the dictionary and the dictations.
+  "/repo/archive/.margo|$HOME/.local/share/margo"
 )
 
 # Sources that `copy` made as mirrors of their home directory: only these may
