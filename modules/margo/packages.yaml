@@ -4,6 +4,9 @@ packages:
   # Wayland base (was the wayland-env module, now folded into margo).
   - wayland
   - margo-git
+  # mdikte (dictation): speech recognition on this computer, on the graphics chip.
+  - whisper-cpp
+  - ggml-vulkan
   # Ships mpris-proxy (Bluetooth AVRCP -> MPRIS bridge), enabled below.
   - bluez-utils
   - uwsm

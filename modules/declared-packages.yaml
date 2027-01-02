@@ -19,7 +19,6 @@ packages:
 - level-zero-loader
 - noise-suppression-for-voice
 - playwright
-- python-pywhispercpp-vulkan
 - remmina-plugin-anydesk-git
 - remmina-plugin-folder
 - remmina-plugin-rustdesk
