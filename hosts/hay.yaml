@@ -73,7 +73,6 @@ enabled_modules:
 - helium
 - firefox
 #- handy
-- webcord
 - user-services
 - ai
 - xdg-mimes
@@ -132,7 +131,7 @@ default_apps:
     application/msword: libreoffice-writer.desktop
     video/webm: mpv.desktop
     application/zip: nemo.desktop
-    x-scheme-handler/discord: webcord.desktop
+    x-scheme-handler/discord: discord.desktop
     video/mpeg: mpv.desktop
     application/vnd.ms-excel: libreoffice-calc.desktop
     application/*tar: nemo.desktop

@@ -348,12 +348,6 @@ launcher:
     trigger: LoginOnce
     args: ''
     working_dir: ''
-  - name: start-webcord
-    enabled: false
-    delay_secs: 14
-    trigger: LoginOnce
-    args: ''
-    working_dir: ''
   - name: start-chrome-youtube
     enabled: false
     delay_secs: 15

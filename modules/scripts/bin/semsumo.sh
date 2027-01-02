@@ -86,7 +86,7 @@ declare -A DAILY_PROFILES=(
   ["helium-kenp"]="HELIUM_BROWSERS"     # Workspace 1
   ["helium-ai"]="HELIUM_BROWSERS"       # Workspace 3
   ["helium-compecta"]="HELIUM_BROWSERS" # Workspace 4
-  ["webcord"]="APPS"                    # Workspace 5
+  ["discord"]="APPS"                    # Workspace 5
   ["helium-youtube"]="HELIUM_BROWSERS"  # Workspace 7
   ["spotify"]="APPS"                    # Workspace 8
   ["ferdium"]="APPS"                    # Workspace 9
@@ -185,7 +185,6 @@ declare -A INCOGNITO_BROWSERS=(
 declare -A APPS=(
   ["gpt"]="chatgpt|--ozone-platform=wayland --force-device-scale-factor=1.25|3|secure|1|false"
   ["discord"]="discord|-m --class=discord --title=discord|5|secure|1|true"
-  ["webcord"]="webcord|--class=WebCord --title=Webcord|5|secure|1|false"
   ["spotify"]="spotify|--class Spotify -T Spotify --enable-features=UseOzonePlatform --ozone-platform=wayland|8|bypass|1|false"
   ["mpv"]="mpv|--player-operation-mode=pseudo-gui --input-ipc-server=/tmp/mpvsocket|6|bypass|1|true"
   ["ferdium"]="ferdium||9|secure|1|false"
@@ -862,7 +861,7 @@ launch_daily_profiles() {
   # 2. Main browser (workspace 1)
   # 3. AI browser (workspace 3)
   # 4. Work browser (workspace 4)
-  # 5. WebCord (workspace 5)
+  # 5. Discord (workspace 5)
   # 6. YouTube (workspace 7 - default on secondary monitor)
   # 7. Spotify (workspace 8)
   # 8. Ferdium/WhatsApp (workspace 9)
@@ -872,7 +871,7 @@ launch_daily_profiles() {
     "helium-kenp"    # WS 1: Main browser
     "helium-ai"      # WS 3: AI workspace
     "helium-compecta" # WS 4: Work
-    "webcord"        # WS 5: WebCord
+    "discord"        # WS 5: Discord
     "helium-youtube" # WS 7: YouTube
     "spotify"        # WS 8: Spotify
     "ferdium"        # WS 9: WhatsApp/Ferdium

@@ -173,6 +173,7 @@ cleanup_legacy_bins() {
     osc-perf-mode
     rofi-performance
     start-wkenp
+    start-webcord
     brave-ext-copy
     brave_killer
     cleanup_brave_profiles

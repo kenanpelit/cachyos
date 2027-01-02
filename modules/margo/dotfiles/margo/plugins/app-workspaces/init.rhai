@@ -18,7 +18,7 @@
 fn home_tag(app) {
     if app == "Spotify"  { return 8; }   // music → tag 8
     if app == "ferdium"  { return 9; }   // messengers → tag 9
-    if app == "webcord"  { return 5; }   // Discord → tag 5
+    if app == "discord"  { return 5; }   // Discord → tag 5
     return 0;                            // everything else: don't move
 }
 

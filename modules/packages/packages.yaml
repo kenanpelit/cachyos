@@ -67,7 +67,6 @@ packages:
   - ttf-opensans
   - ttf-roboto
   - ttf-ubuntu-font-family
-  - webcord
   #- flatpak:io.ente.auth
   - xorg-server
   - xorg-xinit

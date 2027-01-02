@@ -32,7 +32,7 @@
 // Aşağıdaki kuralları yazarken uygulamanın gerçek app-id'si gerek. Açık
 // pencereleri app-id + başlık + tag ile listele:
 //     mctl clients
-// (Ör. senin sistemde: Spotify, webcord, ferdium, TmuxKenp, Helium tabları…)
+// (Ör. senin sistemde: Spotify, discord, ferdium, TmuxKenp, Helium tabları…)
 
 // ── 1) Belirli uygulamalar açılınca otomatik FLOATING ───────────────────────
 // Ayar/seçici tipi küçük pencereler tile'a girmesin, ortada yüzsün.
