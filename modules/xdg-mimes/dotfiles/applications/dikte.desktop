@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Dikte
-Comment=Voice dictation: record, transcribe, clean up, paste
-Exec=/usr/bin/python3 /home/kenan/Work/kod/dikte/dikte/__main__.py
-Icon=dikte
-Categories=Utility;AudioVideo;
-StartupNotify=false
