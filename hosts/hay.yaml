@@ -110,7 +110,7 @@ update_hooks:
   run_as_user: false
 default_apps:
   scope: user
-  browser: helium-kenp.desktop
+  browser: chrome-kenp.desktop
   text_editor: kitty-nvim.desktop
   file_manager: nemo.desktop
   terminal: kitty.desktop
@@ -125,7 +125,7 @@ default_apps:
     video/x-matroska: mpv.desktop
     application/vnd.oasis.opendocument.spreadsheet: libreoffice-calc.desktop
     application/rtf: libreoffice-writer.desktop
-    application/xhtml+xml: helium-kenp.desktop
+    application/xhtml+xml: chrome-kenp.desktop
     image/jpg: imv-dir.desktop
     image/vnd.microsoft.icon: imv-dir.desktop
     application/msword: libreoffice-writer.desktop
@@ -139,12 +139,12 @@ default_apps:
     audio/x-matroska: mpv.desktop
     video/ogg: mpv.desktop
     application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: libreoffice-calc.desktop
-    x-scheme-handler/https: helium-kenp.desktop
+    x-scheme-handler/https: chrome-kenp.desktop
     application/vnd.openxmlformats-officedocument.presentationml.presentation: libreoffice-impress.desktop
-    x-scheme-handler/unknown: helium-kenp.desktop
+    x-scheme-handler/unknown: chrome-kenp.desktop
     audio/ogg: mpv.desktop
     application/vnd.openxmlformats-officedocument.wordprocessingml.document: libreoffice-writer.desktop
-    x-scheme-handler/http: helium-kenp.desktop
+    x-scheme-handler/http: chrome-kenp.desktop
     image/png: imv-dir.desktop
     image/svg+xml: imv-dir.desktop
     video/mp2t: mpv.desktop
@@ -158,8 +158,8 @@ default_apps:
     x-scheme-handler/mpv: open-in-mpv.desktop
     video/x-flv: mpv.desktop
     video/mp4: mpv.desktop
-    x-scheme-handler/about: helium-kenp.desktop
-    text/html: helium-kenp.desktop
+    x-scheme-handler/about: chrome-kenp.desktop
+    text/html: chrome-kenp.desktop
     image/tiff: imv-dir.desktop
     audio/aac: mpv.desktop
     application/vnd.oasis.opendocument.presentation: libreoffice-impress.desktop
