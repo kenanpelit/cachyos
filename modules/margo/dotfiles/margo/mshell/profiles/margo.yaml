@@ -121,6 +121,8 @@ bars:
     - Separator
     - AudioDashboard
     - Separator
+    - Dictation
+    - Separator
     - Bluetooth
     - Separator
     - Valent
